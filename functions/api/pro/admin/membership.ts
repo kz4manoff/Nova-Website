@@ -18,6 +18,27 @@ import {
 } from "../../../../server/pro/membershipService";
 
 type AdminAction = "grant_manual" | "grant_permanent" | "set_expiry" | "revoke";
+type AdminDurationPreset = "7d" | "30d" | "90d" | "365d" | "lifetime";
+
+const DURATION_PRESET_MAP: Record<
+  Exclude<AdminDurationPreset, "lifetime">,
+  { days: number; label: string }
+> = {
+  "7d": { days: 7, label: "7 Days" },
+  "30d": { days: 30, label: "30 Days" },
+  "90d": { days: 90, label: "90 Days" },
+  "365d": { days: 365, label: "365 Days" },
+};
+
+function isProtectedPayPalSubscription(sub: SubscriptionRecordDoc, isCurrentlyPro: boolean): boolean {
+  return (
+    sub.provider === "paypal" &&
+    Boolean(sub.paypalSubscriptionId) &&
+    !sub.permanent &&
+    isCurrentlyPro &&
+    (sub.subscriptionStatus === "active" || sub.subscriptionStatus === "cancelled")
+  );
+}
 
 export const onRequestPost = async ({
   request,
@@ -35,6 +56,7 @@ export const onRequestPost = async ({
     uid?: string;
     email?: string;
     action?: AdminAction;
+    duration?: AdminDurationPreset | null;
     expiresAt?: string | null;
     note?: string;
   } = {};
@@ -50,15 +72,32 @@ export const onRequestPost = async ({
     return jsonResponse({ error: "A valid Firebase UID is required." }, 400);
   }
 
-  const action = body.action;
+  const requestedAction = body.action;
   if (
-    action !== "grant_manual" &&
-    action !== "grant_permanent" &&
-    action !== "set_expiry" &&
-    action !== "revoke"
+    requestedAction !== "grant_manual" &&
+    requestedAction !== "grant_permanent" &&
+    requestedAction !== "set_expiry" &&
+    requestedAction !== "revoke"
   ) {
     return jsonResponse({ error: "Invalid admin membership action." }, 400);
   }
+
+  const duration = body.duration ?? null;
+  if (
+    duration !== null &&
+    duration !== "7d" &&
+    duration !== "30d" &&
+    duration !== "90d" &&
+    duration !== "365d" &&
+    duration !== "lifetime"
+  ) {
+    return jsonResponse({ error: "Invalid access duration preset." }, 400);
+  }
+
+  const action: AdminAction =
+    requestedAction === "grant_manual" && duration === "lifetime"
+      ? "grant_permanent"
+      : requestedAction;
 
   const note =
     typeof body.note === "string" ? body.note.trim().slice(0, 240) || null : null;
@@ -86,6 +125,19 @@ export const onRequestPost = async ({
     const now = Date.now();
     const existingSnap = await getUserMembershipSnapshot(env, uid);
     const existingSub = existingSnap.subscription || buildEmptySubscription(uid);
+
+    // Protect active PayPal-managed subscriptions from accidental manual overwrite or revocation.
+    if (isProtectedPayPalSubscription(existingSub, existingSnap.isPro)) {
+      return jsonResponse(
+        {
+          error:
+            "This user has an active PayPal-managed subscription. PayPal subscriptions are protected from manual admin modification and must be managed or cancelled through PayPal.",
+          code: "PAYPAL_SUBSCRIPTION_PROTECTED",
+        },
+        409
+      );
+    }
+
     const profile = await firestoreGetDoc<{ email?: string; displayName?: string; photoUrl?: string }>(
       env,
       `users/${uid}/private/profile`
@@ -97,8 +149,10 @@ export const onRequestPost = async ({
     }`;
 
     let updatedSub: SubscriptionRecordDoc;
+    let durationLabel: string | null = null;
 
     if (action === "grant_permanent") {
+      durationLabel = "Lifetime";
       updatedSub = {
         ...existingSub,
         uid,
@@ -109,7 +163,9 @@ export const onRequestPost = async ({
         subscriptionStatus: "active",
         cancelAtPeriodEnd: false,
         permanent: true,
-        activatedAtEpochMs: existingSub.activatedAtEpochMs ?? now,
+        activatedAtEpochMs: existingSub.isPro
+          ? existingSub.activatedAtEpochMs ?? now
+          : now,
         expiresAtEpochMs: null,
         nextBillingAtEpochMs: null,
         grantedByAdmin: true,
@@ -117,7 +173,14 @@ export const onRequestPost = async ({
         updatedAtEpochMs: now,
       };
     } else if (action === "grant_manual") {
-      const expiresAtEpochMs = parsedExpiresMs ?? now + 30 * 86_400_000;
+      const preset =
+        duration && duration !== "lifetime" ? DURATION_PRESET_MAP[duration] : null;
+      const expiresAtEpochMs = preset
+        ? now + preset.days * 86_400_000
+        : parsedExpiresMs ?? now + 30 * 86_400_000;
+      durationLabel = preset
+        ? preset.label
+        : `${Math.max(1, Math.round((expiresAtEpochMs - now) / 86_400_000))} Days`;
       updatedSub = {
         ...existingSub,
         uid,
@@ -128,7 +191,9 @@ export const onRequestPost = async ({
         subscriptionStatus: "active",
         cancelAtPeriodEnd: false,
         permanent: false,
-        activatedAtEpochMs: existingSub.activatedAtEpochMs ?? now,
+        activatedAtEpochMs: existingSub.isPro
+          ? existingSub.activatedAtEpochMs ?? now
+          : now,
         expiresAtEpochMs,
         nextBillingAtEpochMs: null,
         grantedByAdmin: true,
@@ -136,6 +201,7 @@ export const onRequestPost = async ({
         updatedAtEpochMs: now,
       };
     } else if (action === "set_expiry") {
+      durationLabel = `Custom (${new Date(parsedExpiresMs!).toISOString().slice(0, 10)})`;
       updatedSub = {
         ...existingSub,
         uid,
@@ -151,7 +217,8 @@ export const onRequestPost = async ({
         updatedAtEpochMs: now,
       };
     } else {
-      // revoke
+      // revoke manual PRO access
+      durationLabel = "Revoked";
       updatedSub = {
         ...existingSub,
         uid,
@@ -187,8 +254,10 @@ export const onRequestPost = async ({
       targetEmail,
       action,
       actor: admin.actor,
+      actorUid: admin.actorUid,
       previousStatus,
       newStatus,
+      duration: durationLabel,
       expiresAtEpochMs: updatedSub.expiresAtEpochMs,
       note,
     });
@@ -198,14 +267,14 @@ export const onRequestPost = async ({
         id: `manual_${now}`,
         uid,
         provider: "manual",
-        eventType: action.toUpperCase(),
+        eventType: action === "grant_permanent" ? "ADMIN_LIFETIME_GRANT" : action.toUpperCase(),
         paypalSubscriptionId: null,
         transactionId: auditEntry.id,
         amount: 0,
         currency: "USD",
         status: "granted_by_admin",
         paidAtEpochMs: now,
-        note,
+        note: note || durationLabel,
       }).catch(() => undefined);
     }
 
@@ -213,6 +282,7 @@ export const onRequestPost = async ({
     return jsonResponse({
       ok: true,
       action,
+      duration: durationLabel,
       auditEntry,
       isPro: refreshed.isPro,
       entitlement: refreshed.entitlement,

@@ -594,7 +594,7 @@ export const NovaControlPage: React.FC = () => {
           }`}
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Studio PRO Manager</span>
+          <span>Studio PRO Management</span>
         </button>
       </div>
 

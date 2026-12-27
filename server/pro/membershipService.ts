@@ -128,8 +128,10 @@ export interface AdminAuditLogRecord {
   targetEmail: string | null;
   action: "grant_manual" | "grant_permanent" | "set_expiry" | "revoke";
   actor: string;
+  actorUid?: string | null;
   previousStatus: string;
   newStatus: string;
+  duration?: string | null;
   expiresAtEpochMs: number | null;
   note: string | null;
   createdAtEpochMs: number;
@@ -834,13 +836,17 @@ export async function requireAdminAccess(
   request: Request,
   env: ProEnv
 ): Promise<
-  | { ok: true; actor: string }
+  | { ok: true; actor: string; actorUid: string }
   | { ok: false; status: number; error: string }
 > {
   // 1) Existing /nova-control server-signed HttpOnly session cookie
   const sessionCheck = await verifySessionFromRequest(request, env);
   if (sessionCheck.valid) {
-    return { ok: true, actor: "nova-control-admin" };
+    return {
+      ok: true,
+      actor: "nova-control-admin",
+      actorUid: "nova-control-admin",
+    };
   }
 
   // 2) Optional Firebase Admin Bearer token check against NOVA_ADMIN_UIDS or admins/{uid}
@@ -854,7 +860,11 @@ export async function requireAdminAccess(
         .map((s) => s.trim())
         .filter(Boolean);
       if (allowlist.includes(user.uid)) {
-        return { ok: true, actor: `firebase:${user.email || user.uid}` };
+        return {
+          ok: true,
+          actor: `firebase:${user.email || user.uid}`,
+          actorUid: user.uid,
+        };
       }
 
       const adminDoc = await firestoreGetDoc<{ active?: boolean }>(
@@ -862,7 +872,11 @@ export async function requireAdminAccess(
         `admins/${user.uid}`
       ).catch(() => null);
       if (adminDoc?.active === true) {
-        return { ok: true, actor: `firebase:${user.email || user.uid}` };
+        return {
+          ok: true,
+          actor: `firebase:${user.email || user.uid}`,
+          actorUid: user.uid,
+        };
       }
 
       return {

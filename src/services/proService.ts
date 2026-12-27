@@ -128,8 +128,10 @@ export interface AdminAuditLog {
   targetEmail: string | null;
   action: "grant_manual" | "grant_permanent" | "set_expiry" | "revoke";
   actor: string;
+  actorUid?: string | null;
   previousStatus: string;
   newStatus: string;
+  duration?: string | null;
   expiresAtEpochMs: number | null;
   note: string | null;
   createdAtEpochMs: number;
@@ -340,10 +342,13 @@ export async function adminGetProUserDetail(
   return data;
 }
 
+export type AdminDurationPreset = "7d" | "30d" | "90d" | "365d" | "lifetime";
+
 export async function adminUpdateUserProMembership(payload: {
   uid: string;
   email?: string;
   action: "grant_manual" | "grant_permanent" | "set_expiry" | "revoke";
+  duration?: AdminDurationPreset | null;
   expiresAt?: string | null;
   note?: string;
 }): Promise<{
