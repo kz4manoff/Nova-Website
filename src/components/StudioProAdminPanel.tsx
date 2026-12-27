@@ -14,12 +14,14 @@ import {
 } from "lucide-react";
 import {
   adminGetProUserDetail,
+  adminRunPayPalDiagnostics,
   adminSearchProUsers,
   adminUpdateUserProMembership,
   type AdminAuditLog,
   type AdminDurationPreset,
   type AdminUserDetailResponse,
   type AdminUserSummary,
+  type PayPalDiagnosticsResponse,
   type PayPalPublicStatus,
 } from "../services/proService";
 
@@ -146,6 +148,30 @@ export const StudioProAdminPanel: React.FC = () => {
   const [revokeError, setRevokeError] = useState<string | null>(null);
 
   const [mutating, setMutating] = useState(false);
+
+  // PayPal Sandbox/Live read-only diagnostic state
+  const [diagLoading, setDiagLoading] = useState(false);
+  const [diagError, setDiagError] = useState<string | null>(null);
+  const [diagResult, setDiagResult] = useState<PayPalDiagnosticsResponse | null>(
+    null
+  );
+
+  const handleRunPayPalDiag = async () => {
+    setDiagLoading(true);
+    setDiagError(null);
+    try {
+      const res = await adminRunPayPalDiagnostics();
+      setDiagResult(res);
+    } catch (err) {
+      setDiagError(
+        err instanceof Error
+          ? err.message
+          : "Unable to run PayPal plan diagnostics."
+      );
+    } finally {
+      setDiagLoading(false);
+    }
+  };
 
   const loadDirectory = useCallback(async (query: string) => {
     setLoadingList(true);
@@ -370,30 +396,139 @@ export const StudioProAdminPanel: React.FC = () => {
         </div>
       )}
 
-      {/* PayPal Readiness Summary */}
+      {/* PayPal Readiness Summary + On-Demand Live Plan Diagnostic */}
       {paypalConfig && (
         <div
-          className={`rounded-3xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs ${
+          className={`rounded-3xl border p-5 space-y-4 text-xs ${
             paypalConfig.configured && paypalConfig.webhookConfigured
               ? "bg-emerald-500/[0.06] border-emerald-400/25"
               : "bg-amber-500/[0.08] border-amber-400/25"
           }`}
         >
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-white">
-              PayPal Subscriptions Backend (
-              {paypalConfig.environment.toUpperCase()})
-            </p>
-            <p className="text-zinc-300">
-              {paypalConfig.configured && paypalConfig.webhookConfigured
-                ? "All PayPal REST credentials, plan IDs, and webhook verification ID are configured."
-                : `Missing server env var(s): ${paypalConfig.missing.join(", ")}`}
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-white">
+                PayPal Subscriptions Backend (
+                {paypalConfig.environment.toUpperCase()})
+              </p>
+              <p className="text-zinc-300">
+                {paypalConfig.configured && paypalConfig.webhookConfigured
+                  ? "All PayPal REST credentials, plan IDs, and webhook verification ID are configured."
+                  : `Missing server env var(s): ${paypalConfig.missing.join(", ")}`}
+              </p>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                disabled={diagLoading}
+                onClick={() => void handleRunPayPalDiag()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-medium text-white disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${diagLoading ? "animate-spin" : ""}`}
+                />
+                <span>{diagLoading ? "Checking..." : "Run Diagnostic"}</span>
+              </button>
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-200">
+                <ShieldCheck className="w-4 h-4 text-[#ff4d58]" />
+                <span>Server Verified</span>
+              </span>
+            </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-zinc-200 shrink-0">
-            <ShieldCheck className="w-4 h-4 text-[#ff4d58]" />
-            <span>Server Verified</span>
-          </span>
+
+          {diagError && (
+            <p className="text-xs text-red-300 flex items-center gap-2">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{diagError}</span>
+            </p>
+          )}
+
+          {diagResult && (
+            <div className="pt-3 border-t border-white/10 space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                <div className="rounded-xl bg-black/40 border border-white/[0.08] p-2.5">
+                  <span className="text-zinc-500 block">Environment</span>
+                  <span className="font-mono text-white">
+                    {diagResult.environment}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-black/40 border border-white/[0.08] p-2.5">
+                  <span className="text-zinc-500 block">OAuth2 Token</span>
+                  <span
+                    className={
+                      diagResult.oauthOk ? "text-emerald-300" : "text-red-300"
+                    }
+                  >
+                    {diagResult.oauthOk ? "Valid" : "Failed"}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-black/40 border border-white/[0.08] p-2.5">
+                  <span className="text-zinc-500 block">Sub Scope</span>
+                  <span
+                    className={
+                      diagResult.hasSubscriptionsScope
+                        ? "text-emerald-300"
+                        : "text-amber-300"
+                    }
+                  >
+                    {diagResult.hasSubscriptionsScope ? "Enabled" : "Missing"}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-black/40 border border-white/[0.08] p-2.5">
+                  <span className="text-zinc-500 block">Merchant Plans</span>
+                  <span className="font-mono text-white">
+                    {diagResult.merchantPlanCount ?? "—"}
+                  </span>
+                </div>
+              </div>
+
+              {diagResult.oauthError && (
+                <p className="text-xs text-red-300">{diagResult.oauthError}</p>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {diagResult.plans.map((p) => (
+                  <div
+                    key={p.planKey}
+                    className={`rounded-2xl border p-3.5 space-y-1.5 ${
+                      p.verdict === "OK_ACTIVE"
+                        ? "bg-emerald-500/[0.07] border-emerald-400/25"
+                        : "bg-red-500/[0.08] border-red-400/30"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-white capitalize">
+                        {p.planKey} Plan
+                      </span>
+                      <span
+                        className={`font-mono text-[10px] ${
+                          p.verdict === "OK_ACTIVE"
+                            ? "text-emerald-300"
+                            : "text-red-300"
+                        }`}
+                      >
+                        {p.verdict}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[11px] text-zinc-400">
+                      ID: {p.planIdHint} · HTTP {p.httpStatus ?? "—"}
+                    </p>
+                    {p.verdict === "OK_ACTIVE" ? (
+                      <p className="text-[11px] text-emerald-200">
+                        {p.name || "Active plan"} · {p.priceValue ?? "—"}{" "}
+                        {p.currency ?? ""} / {p.billingInterval ?? "—"}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-red-200 leading-relaxed">
+                        {p.error}
+                        {p.debugId ? ` (debug_id: ${p.debugId})` : ""}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

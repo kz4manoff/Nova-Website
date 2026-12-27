@@ -43,6 +43,13 @@ export interface PayPalParsedError {
   description: string | null;
 }
 
+export type PayPalPlanVerdict =
+  | "OK_ACTIVE"
+  | "PLAN_NOT_ACTIVE"
+  | "INVALID_PRODUCT_ID"
+  | "WRONG_MERCHANT_OR_ENV_OR_INVALID_ID"
+  | "LOOKUP_ERROR";
+
 export interface PayPalPlanDiagnostic {
   planKey: "monthly" | "yearly";
   configured: boolean;
@@ -53,6 +60,7 @@ export interface PayPalPlanDiagnostic {
   httpStatus: number | null;
   status: string | null;
   isActive: boolean;
+  verdict: PayPalPlanVerdict;
   name: string | null;
   billingInterval: string | null;
   priceValue: string | null;
@@ -62,10 +70,17 @@ export interface PayPalPlanDiagnostic {
   error: string | null;
 }
 
+export interface PayPalMerchantPlanSummary {
+  planIdHint: string;
+  name: string | null;
+  status: string | null;
+}
+
 let cachedPayPalToken: {
   cacheKey: string;
   accessToken: string;
   expiresAtMs: number;
+  hasSubscriptionsScope: boolean;
 } | null = null;
 
 function cleanPayPalEnv(
@@ -190,7 +205,9 @@ export function resolvePayPalConfig(env: ProEnv | undefined): PayPalResolvedConf
   };
 }
 
-async function getPayPalAccessToken(config: PayPalResolvedConfig): Promise<string> {
+async function getPayPalAccessTokenWithMeta(
+  config: PayPalResolvedConfig
+): Promise<{ accessToken: string; hasSubscriptionsScope: boolean }> {
   const nowMs = Date.now();
   const cacheKey = `${config.environment}:${config.clientId}`;
   if (
@@ -198,7 +215,10 @@ async function getPayPalAccessToken(config: PayPalResolvedConfig): Promise<strin
     cachedPayPalToken.cacheKey === cacheKey &&
     nowMs < cachedPayPalToken.expiresAtMs - 60_000
   ) {
-    return cachedPayPalToken.accessToken;
+    return {
+      accessToken: cachedPayPalToken.accessToken,
+      hasSubscriptionsScope: cachedPayPalToken.hasSubscriptionsScope,
+    };
   }
 
   const basicAuth = btoa(`${config.clientId}:${config.clientSecret}`);
@@ -228,17 +248,28 @@ async function getPayPalAccessToken(config: PayPalResolvedConfig): Promise<strin
   const json = (await res.json()) as {
     access_token?: string;
     expires_in?: number;
+    scope?: string;
   };
   if (!json.access_token) {
     throw new Error("PayPal OAuth2 response did not include an access_token.");
   }
 
+  const scopeStr = typeof json.scope === "string" ? json.scope : "";
+  const hasSubscriptionsScope =
+    scopeStr.length === 0 || scopeStr.includes("subscriptions");
+
   cachedPayPalToken = {
     cacheKey,
     accessToken: json.access_token,
     expiresAtMs: nowMs + (json.expires_in ?? 300) * 1000,
+    hasSubscriptionsScope,
   };
-  return json.access_token;
+  return { accessToken: json.access_token, hasSubscriptionsScope };
+}
+
+async function getPayPalAccessToken(config: PayPalResolvedConfig): Promise<string> {
+  const { accessToken } = await getPayPalAccessTokenWithMeta(config);
+  return accessToken;
 }
 
 export interface PayPalPlanDetailsResponse {
@@ -289,12 +320,57 @@ async function fetchPlanDetailsInternal(
   return { ok: true, status: res.status, plan };
 }
 
+async function listMerchantPlansSummary(
+  config: PayPalResolvedConfig,
+  accessToken: string
+): Promise<{
+  totalCount: number | null;
+  plans: PayPalMerchantPlanSummary[];
+  listStatus: number | null;
+}> {
+  try {
+    const res = await fetch(
+      `${config.apiBaseUrl}/v1/billing/plans?page_size=20&total_required=true`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        },
+      }
+    );
+    if (!res.ok) {
+      return { totalCount: null, plans: [], listStatus: res.status };
+    }
+    const json = (await res.json()) as {
+      total_items?: number;
+      plans?: Array<{ id?: string; name?: string; status?: string }>;
+    };
+    const items = Array.isArray(json.plans) ? json.plans : [];
+    return {
+      totalCount:
+        typeof json.total_items === "number" ? json.total_items : items.length,
+      plans: items.slice(0, 10).map((p) => ({
+        planIdHint: maskPlanIdHint(p.id),
+        name: p.name || null,
+        status: p.status ? p.status.toUpperCase() : null,
+      })),
+      listStatus: res.status,
+    };
+  } catch {
+    return { totalCount: null, plans: [], listStatus: null };
+  }
+}
+
 export async function runPayPalPlanDiagnostics(env: ProEnv | undefined): Promise<{
   environment: PayPalEnvironment;
   apiBaseUrl: string;
   oauthOk: boolean;
+  hasSubscriptionsScope: boolean;
   oauthError: string | null;
   webhookConfigured: boolean;
+  merchantPlanCount: number | null;
+  merchantPlans: PayPalMerchantPlanSummary[];
   plans: PayPalPlanDiagnostic[];
 }> {
   const status = inspectPayPalConfig(env);
@@ -303,27 +379,38 @@ export async function runPayPalPlanDiagnostics(env: ProEnv | undefined): Promise
       environment: status.environment,
       apiBaseUrl: status.apiBaseUrl,
       oauthOk: false,
+      hasSubscriptionsScope: false,
       oauthError: `Missing required env vars: ${status.missing.join(", ")}`,
       webhookConfigured: status.webhookConfigured,
+      merchantPlanCount: null,
+      merchantPlans: [],
       plans: [],
     };
   }
 
   const config = resolvePayPalConfig(env);
   let accessToken: string;
+  let hasSubscriptionsScope = false;
   try {
-    accessToken = await getPayPalAccessToken(config);
+    const tokenMeta = await getPayPalAccessTokenWithMeta(config);
+    accessToken = tokenMeta.accessToken;
+    hasSubscriptionsScope = tokenMeta.hasSubscriptionsScope;
   } catch (err) {
     return {
       environment: config.environment,
       apiBaseUrl: config.apiBaseUrl,
       oauthOk: false,
+      hasSubscriptionsScope: false,
       oauthError:
         err instanceof Error ? err.message : "OAuth2 authentication failed.",
       webhookConfigured: Boolean(config.webhookId),
+      merchantPlanCount: null,
+      merchantPlans: [],
       plans: [],
     };
   }
+
+  const merchantList = await listMerchantPlansSummary(config, accessToken);
 
   const targets: Array<{ key: "monthly" | "yearly"; planId: string }> = [
     { key: "monthly", planId: config.monthlyPlanId },
@@ -340,6 +427,24 @@ export async function runPayPalPlanDiagnostics(env: ProEnv | undefined): Promise
       target.planId
     );
     if (!lookup.ok || !lookup.plan) {
+      let verdict: PayPalPlanVerdict = "LOOKUP_ERROR";
+      let explanation =
+        lookup.error?.description ||
+        lookup.error?.message ||
+        `PayPal plan lookup returned HTTP ${lookup.status}.`;
+
+      if (looksLikeProductId) {
+        verdict = "INVALID_PRODUCT_ID";
+        explanation =
+          "Configured value starts with PROD- (a Product ID, not a Subscription Plan ID starting with P-).";
+      } else if (lookup.status === 404) {
+        verdict = "WRONG_MERCHANT_OR_ENV_OR_INVALID_ID";
+        explanation =
+          merchantList.totalCount === 0
+            ? `This ${config.environment} merchant REST app currently has 0 billing plans. Create the ${target.key} plan under this exact ${config.environment} Business account and update PAYPAL_PLAN_${target.key.toUpperCase()}_ID.`
+            : `Plan ID was not found under this ${config.environment} merchant REST app (${merchantList.totalCount ?? "unknown"} plan(s) exist on this account). Either the Plan ID is from another merchant account/environment (Live vs Sandbox) or contains a typo.`;
+      }
+
       results.push({
         planKey: target.key,
         configured: true,
@@ -350,17 +455,14 @@ export async function runPayPalPlanDiagnostics(env: ProEnv | undefined): Promise
         httpStatus: lookup.status,
         status: null,
         isActive: false,
+        verdict,
         name: null,
         billingInterval: null,
         priceValue: null,
         currency: null,
         issue: lookup.error?.issue || lookup.error?.name || null,
         debugId: lookup.error?.debugId || null,
-        error: looksLikeProductId
-          ? "Configured value starts with PROD- (a Product ID, not a Subscription Plan ID starting with P-)."
-          : lookup.error?.description ||
-            lookup.error?.message ||
-            `PayPal plan lookup returned HTTP ${lookup.status}.`,
+        error: explanation,
       });
       continue;
     }
@@ -369,6 +471,7 @@ export async function runPayPalPlanDiagnostics(env: ProEnv | undefined): Promise
       lookup.plan.billing_cycles?.find((c) => c.tenure_type === "REGULAR") ||
       lookup.plan.billing_cycles?.[0];
     const planStatus = (lookup.plan.status || "").toUpperCase();
+    const isActive = planStatus === "ACTIVE";
 
     results.push({
       planKey: target.key,
@@ -379,19 +482,19 @@ export async function runPayPalPlanDiagnostics(env: ProEnv | undefined): Promise
       exists: true,
       httpStatus: lookup.status,
       status: planStatus || null,
-      isActive: planStatus === "ACTIVE",
+      isActive,
+      verdict: isActive ? "OK_ACTIVE" : "PLAN_NOT_ACTIVE",
       name: lookup.plan.name || null,
       billingInterval: regularCycle?.frequency
         ? `${regularCycle.frequency.interval_count ?? 1} ${regularCycle.frequency.interval_unit ?? ""}`.trim()
         : null,
       priceValue: regularCycle?.pricing_scheme?.fixed_price?.value || null,
       currency: regularCycle?.pricing_scheme?.fixed_price?.currency_code || null,
-      issue: planStatus === "ACTIVE" ? null : "PLAN_NOT_ACTIVE",
+      issue: isActive ? null : "PLAN_NOT_ACTIVE",
       debugId: null,
-      error:
-        planStatus === "ACTIVE"
-          ? null
-          : `Plan exists in ${config.environment}, but status is ${planStatus || "UNKNOWN"} instead of ACTIVE.`,
+      error: isActive
+        ? null
+        : `Plan exists in ${config.environment}, but status is ${planStatus || "UNKNOWN"} instead of ACTIVE.`,
     });
   }
 
@@ -399,8 +502,11 @@ export async function runPayPalPlanDiagnostics(env: ProEnv | undefined): Promise
     environment: config.environment,
     apiBaseUrl: config.apiBaseUrl,
     oauthOk: true,
+    hasSubscriptionsScope,
     oauthError: null,
     webhookConfigured: Boolean(config.webhookId),
+    merchantPlanCount: merchantList.totalCount,
+    merchantPlans: merchantList.plans,
     plans: results,
   };
 }

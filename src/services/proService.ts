@@ -383,3 +383,58 @@ export async function adminUpdateUserProMembership(payload: {
     auditEntry: data.auditEntry,
   };
 }
+
+export interface PayPalPlanDiagnosticClient {
+  planKey: "monthly" | "yearly";
+  configured: boolean;
+  planIdHint: string;
+  looksLikePlanId: boolean;
+  looksLikeProductId: boolean;
+  exists: boolean;
+  httpStatus: number | null;
+  status: string | null;
+  isActive: boolean;
+  verdict:
+    | "OK_ACTIVE"
+    | "PLAN_NOT_ACTIVE"
+    | "INVALID_PRODUCT_ID"
+    | "WRONG_MERCHANT_OR_ENV_OR_INVALID_ID"
+    | "LOOKUP_ERROR";
+  name: string | null;
+  billingInterval: string | null;
+  priceValue: string | null;
+  currency: string | null;
+  issue: string | null;
+  debugId: string | null;
+  error: string | null;
+}
+
+export interface PayPalDiagnosticsResponse {
+  environment: "sandbox" | "live";
+  apiBaseUrl: string;
+  oauthOk: boolean;
+  hasSubscriptionsScope: boolean;
+  oauthError: string | null;
+  webhookConfigured: boolean;
+  merchantPlanCount: number | null;
+  merchantPlans: Array<{
+    planIdHint: string;
+    name: string | null;
+    status: string | null;
+  }>;
+  plans: PayPalPlanDiagnosticClient[];
+}
+
+export async function adminRunPayPalDiagnostics(): Promise<PayPalDiagnosticsResponse> {
+  const res = await fetch("/api/pro/admin/paypal-diagnostics", {
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => null)) as
+    | (PayPalDiagnosticsResponse & { error?: string })
+    | null;
+  if (!res.ok || !data) {
+    throw new Error(data?.error || "Failed to run PayPal Sandbox diagnostics.");
+  }
+  return data;
+}
