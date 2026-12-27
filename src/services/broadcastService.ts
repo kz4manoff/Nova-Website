@@ -58,9 +58,27 @@ export interface BroadcastHistoryItem {
   createdAt: string;
 }
 
+export interface RegistrationDiagnostics {
+  tableName: string;
+  registerEndpoint: string;
+  totalRegisteredDevices: number;
+  notificationEnabledDevices: number;
+  disabledDevices: number;
+  requestsReceived: number;
+  successfulRegistrations: number;
+  failedRegistrations: number;
+  lastRequestAt: string | null;
+  lastSuccessfulRegistrationAt: string | null;
+  lastSuccessSummary: string | null;
+  lastRegistrationErrorAt: string | null;
+  lastRegistrationErrorStatus: number | null;
+  lastRegistrationError: string | null;
+}
+
 export interface BroadcastOverviewResponse {
   config: BroadcastConfigStatus;
   stats: BroadcastStats;
+  diagnostics?: RegistrationDiagnostics;
   devices: MaskedDeviceSummary[];
   history: BroadcastHistoryItem[];
 }

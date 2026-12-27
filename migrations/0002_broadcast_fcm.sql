@@ -62,3 +62,16 @@ CREATE TABLE IF NOT EXISTS broadcast_deliveries (
 
 CREATE INDEX IF NOT EXISTS idx_broadcast_deliveries_broadcast
   ON broadcast_deliveries (broadcast_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS broadcast_registration_stats (
+  id TEXT PRIMARY KEY,
+  requests_received INTEGER NOT NULL DEFAULT 0,
+  successful_registrations INTEGER NOT NULL DEFAULT 0,
+  failed_registrations INTEGER NOT NULL DEFAULT 0,
+  last_request_at TEXT,
+  last_success_at TEXT,
+  last_success_summary TEXT,
+  last_error_at TEXT,
+  last_error_status INTEGER,
+  last_error_message TEXT
+);

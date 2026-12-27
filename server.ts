@@ -2,7 +2,7 @@ import "dotenv/config";
 import express, { type Request as ExpressRequest, type Response as ExpressResponse } from "express";
 import path from "node:path";
 import { createServer as createViteServer } from "vite";
-import type { BroadcastEnv } from "./server/broadcast/cryptoAuth.ts";
+import type { ProEnv } from "./server/pro/env.ts";
 import { onRequestPost as authPost } from "./functions/api/broadcast/auth.ts";
 import { onRequestGet as sessionGet } from "./functions/api/broadcast/session.ts";
 import { onRequestPost as logoutPost } from "./functions/api/broadcast/logout.ts";
@@ -17,25 +17,47 @@ import {
   onRequestGet as downloadsGet,
   onRequestPost as downloadsPost,
 } from "./functions/api/downloads.ts";
+import { onRequestGet as proConfigGet } from "./functions/api/pro/config.ts";
+import { onRequestGet as proMembershipGet } from "./functions/api/pro/membership.ts";
+import { onRequestPost as proSubCreatePost } from "./functions/api/pro/subscriptions/create.ts";
+import { onRequestPost as proSubVerifyPost } from "./functions/api/pro/subscriptions/verify.ts";
+import { onRequestPost as proSubCancelPost } from "./functions/api/pro/subscriptions/cancel.ts";
+import { onRequestPost as paypalWebhookPost } from "./functions/api/paypal/webhook.ts";
+import { onRequestGet as proAdminUsersGet } from "./functions/api/pro/admin/users.ts";
+import { onRequestGet as proAdminUserDetailGet } from "./functions/api/pro/admin/users/[uid].ts";
+import { onRequestPost as proAdminMembershipPost } from "./functions/api/pro/admin/membership.ts";
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
 
 type PagesHandler = (ctx: {
   request: Request;
-  env: BroadcastEnv;
+  env: ProEnv;
+  params?: Record<string, string>;
 }) => Promise<Response>;
 
-function buildServerEnv(): BroadcastEnv {
+function buildServerEnv(): ProEnv {
   return {
     NOVA_BROADCAST_ADMIN_CODE: process.env.NOVA_BROADCAST_ADMIN_CODE,
     NOVA_BROADCAST_SESSION_SECRET: process.env.NOVA_BROADCAST_SESSION_SECRET,
     NOVA_ANDROID_REG_KEY: process.env.NOVA_ANDROID_REG_KEY,
     NOVA_BROADCAST_CLIENT_KEY: process.env.NOVA_BROADCAST_CLIENT_KEY,
+    FIREBASE_SERVICE_ACCOUNT: process.env.FIREBASE_SERVICE_ACCOUNT,
     FIREBASE_SERVICE_ACCOUNT_JSON: process.env.FIREBASE_SERVICE_ACCOUNT_JSON,
     FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
     FIREBASE_CLIENT_EMAIL: process.env.FIREBASE_CLIENT_EMAIL,
     FIREBASE_PRIVATE_KEY: process.env.FIREBASE_PRIVATE_KEY,
+    FIRESTORE_DATABASE_ID: process.env.FIRESTORE_DATABASE_ID,
+    VITE_FIREBASE_PROJECT_ID: process.env.VITE_FIREBASE_PROJECT_ID,
+    PAYPAL_ENV: process.env.PAYPAL_ENV,
+    PAYPAL_CLIENT_ID: process.env.PAYPAL_CLIENT_ID,
+    PAYPAL_CLIENT_SECRET: process.env.PAYPAL_CLIENT_SECRET,
+    PAYPAL_PLAN_MONTHLY_ID: process.env.PAYPAL_PLAN_MONTHLY_ID,
+    PAYPAL_PLAN_YEARLY_ID: process.env.PAYPAL_PLAN_YEARLY_ID,
+    PAYPAL_WEBHOOK_ID: process.env.PAYPAL_WEBHOOK_ID,
+    APP_URL: process.env.APP_URL,
+    APP_ORIGIN: process.env.APP_ORIGIN,
+    NOVA_ADMIN_UIDS: process.env.NOVA_ADMIN_UIDS,
   };
 }
 
@@ -73,6 +95,7 @@ function adaptPagesFunction(handler: PagesHandler) {
       const webResponse = await handler({
         request: webRequest,
         env: buildServerEnv(),
+        params: req.params,
       });
 
       res.status(webResponse.status);
@@ -119,6 +142,19 @@ async function startServer() {
   app.post("/api/broadcast/test-device", adaptPagesFunction(testDevicePost));
   app.post("/api/broadcast/devices/register", adaptPagesFunction(registerDevicePost));
   app.delete("/api/broadcast/devices/register", adaptPagesFunction(registerDeviceDelete));
+
+  // NOVA Studio PRO & PayPal Subscription APIs
+  app.get("/api/pro/config", adaptPagesFunction(proConfigGet));
+  app.get("/api/pro/membership", adaptPagesFunction(proMembershipGet));
+  app.post("/api/pro/subscriptions/create", adaptPagesFunction(proSubCreatePost));
+  app.post("/api/pro/subscriptions/verify", adaptPagesFunction(proSubVerifyPost));
+  app.post("/api/pro/subscriptions/cancel", adaptPagesFunction(proSubCancelPost));
+  app.post("/api/paypal/webhook", adaptPagesFunction(paypalWebhookPost));
+
+  // Studio PRO Admin Management APIs (/nova-control)
+  app.get("/api/pro/admin/users", adaptPagesFunction(proAdminUsersGet));
+  app.get("/api/pro/admin/users/:uid", adaptPagesFunction(proAdminUserDetailGet));
+  app.post("/api/pro/admin/membership", adaptPagesFunction(proAdminMembershipPost));
 
   // Persistent APK Download Counter API
   app.get("/api/downloads", adaptPagesFunction(downloadsGet));

@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private Google-authenticated user profile stored strictly under the owner's UID. Never contains subscription or role privileges.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 254 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["uid", "displayName", "email", "createdAtEpochMs", "updatedAtEpochMs"]
+    },
+    "SubscriptionEntitlement": {
+      "title": "SubscriptionEntitlement",
+      "description": "Authoritative server-verified Studio PRO entitlement read by both the website and NOVA MUSIC Android app. Strictly read-only for owning user; server-write-only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "tier": { "type": "string", "enum": ["FREE", "PREMIUM"] },
+        "status": { "type": "string", "enum": ["none", "active", "trialing", "grace", "expired", "revoked"] },
+        "productId": { "type": "string", "maxLength": 120 },
+        "expiresAtEpochMs": { "type": "integer" },
+        "verifiedAtEpochMs": { "type": "integer" },
+        "source": {
+          "type": "string",
+          "enum": ["none", "play_billing_server", "stripe_server", "paypal_server", "admin_grant"]
+        },
+        "serverVerified": { "type": "boolean" }
+      },
+      "required": ["uid", "tier", "status", "verifiedAtEpochMs", "source", "serverVerified"]
+    },
+    "SubscriptionRecord": {
+      "title": "SubscriptionRecord",
+      "description": "Full Studio PRO subscription & billing record (PayPal ID, provider, dates, cancellation state, manual/permanent flags). Owner read-only; server-write-only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "isPro": { "type": "boolean" },
+        "plan": { "type": "string", "enum": ["none", "monthly", "yearly", "manual", "permanent"] },
+        "productId": { "type": "string" },
+        "provider": { "type": "string", "enum": ["none", "paypal", "manual"] },
+        "paypalSubscriptionId": { "type": "string" },
+        "paypalPlanId": { "type": "string" },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["none", "approval_pending", "active", "cancelled", "suspended", "expired", "payment_failed", "refunded", "revoked"]
+        },
+        "cancelAtPeriodEnd": { "type": "boolean" },
+        "permanent": { "type": "boolean" },
+        "activatedAtEpochMs": { "type": "integer" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "nextBillingAtEpochMs": { "type": "integer" },
+        "lastVerifiedPaymentAtEpochMs": { "type": "integer" },
+        "cancelledAtEpochMs": { "type": "integer" },
+        "grantedByAdmin": { "type": "boolean" },
+        "adminNote": { "type": "string", "maxLength": 240 },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["uid", "isPro", "plan", "provider", "subscriptionStatus", "permanent", "updatedAtEpochMs"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Verified PayPal payment event or manual admin grant entry. Owner read-only; server-write-only.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "uid": { "type": "string" },
+        "provider": { "type": "string", "enum": ["paypal", "manual"] },
+        "eventType": { "type": "string" },
+        "paypalSubscriptionId": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "status": { "type": "string" },
+        "paidAtEpochMs": { "type": "integer" },
+        "note": { "type": "string" }
+      },
+      "required": ["id", "uid", "provider", "eventType", "status", "paidAtEpochMs"]
+    },
+    "PayPalSubscriptionIndex": {
+      "title": "PayPalSubscriptionIndex",
+      "description": "Server-only mapping from PayPal subscription ID to Firebase UID.",
+      "type": "object",
+      "properties": {
+        "subscriptionId": { "type": "string" },
+        "uid": { "type": "string" },
+        "plan": { "type": "string" },
+        "planId": { "type": "string" },
+        "status": { "type": "string" },
+        "paypalStatus": { "type": "string" },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["subscriptionId", "uid", "updatedAtEpochMs"]
+    },
+    "PayPalWebhookEvent": {
+      "title": "PayPalWebhookEvent",
+      "description": "Server-only atomic idempotency ledger preventing duplicate PayPal webhook processing.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string" },
+        "eventType": { "type": "string" },
+        "status": { "type": "string" },
+        "receivedAtEpochMs": { "type": "integer" },
+        "processedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["eventId", "eventType", "receivedAtEpochMs"]
+    },
+    "PayPalSaleIndex": {
+      "title": "PayPalSaleIndex",
+      "description": "Server-only index mapping PayPal sale IDs to Firebase UID and subscription ID so refund/reversal webhooks resolve reliably.",
+      "type": "object",
+      "properties": {
+        "saleId": { "type": "string" },
+        "uid": { "type": "string" },
+        "subscriptionId": { "type": "string" },
+        "amount": { "type": "number" },
+        "currency": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" }
+      },
+      "required": ["saleId", "uid", "subscriptionId", "createdAtEpochMs"]
+    },
+    "NovaUserDirectory": {
+      "title": "NovaUserDirectory",
+      "description": "Server-only searchable user directory for the /nova-control Studio PRO Admin Manager.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "isPro": { "type": "boolean" },
+        "plan": { "type": "string" },
+        "provider": { "type": "string" },
+        "subscriptionStatus": { "type": "string" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "permanent": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["uid", "email", "isPro", "updatedAtEpochMs"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Server-only immutable audit trail for manual admin Studio PRO grants, revocations, and expiry updates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "targetEmail": { "type": "string" },
+        "action": { "type": "string", "enum": ["grant_manual", "grant_permanent", "set_expiry", "revoke"] },
+        "actor": { "type": "string" },
+        "previousStatus": { "type": "string" },
+        "newStatus": { "type": "string" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "note": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" }
+      },
+      "required": ["id", "targetUid", "action", "actor", "previousStatus", "newStatus", "createdAtEpochMs"]
+    },
+    "AdminAllowlist": {
+      "title": "AdminAllowlist",
+      "description": "Trusted server-managed Firebase Admin UID allowlist.",
+      "type": "object",
+      "properties": {
+        "active": { "type": "boolean" }
+      },
+      "required": ["active"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile derived from Google Firebase Authentication."
+    },
+    "/users/{userId}/private/entitlement": {
+      "schema": { "$ref": "#/entities/SubscriptionEntitlement" },
+      "description": "Server-verified Studio PRO entitlement (owner read-only; server write-only)."
+    },
+    "/users/{userId}/private/subscription": {
+      "schema": { "$ref": "#/entities/SubscriptionRecord" },
+      "description": "Detailed PayPal or manual subscription state (owner read-only; server write-only)."
+    },
+    "/users/{userId}/private/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Verified payment and grant history (owner read-only; server write-only)."
+    },
+    "/paypal_subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/PayPalSubscriptionIndex" },
+      "description": "Server-only PayPal subscription ID to Firebase UID index."
+    },
+    "/paypal_webhook_events/{eventId}": {
+      "schema": { "$ref": "#/entities/PayPalWebhookEvent" },
+      "description": "Server-only PayPal webhook deduplication ledger."
+    },
+    "/paypal_sales/{saleId}": {
+      "schema": { "$ref": "#/entities/PayPalSaleIndex" },
+      "description": "Server-only sale ID index for refund and reversal webhook resolution."
+    },
+    "/nova_users/{userId}": {
+      "schema": { "$ref": "#/entities/NovaUserDirectory" },
+      "description": "Server-only searchable directory for admin management."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Server-only immutable audit log of admin membership changes."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminAllowlist" },
+      "description": "Server-only admin allowlist."
+    }
+  }
+}

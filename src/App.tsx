@@ -11,6 +11,7 @@ import { SupportPage } from "./pages/SupportPage";
 import { NovaControlPage } from "./pages/NovaControlPage";
 import { applyPageSeo } from "./utils/seo";
 import { DownloadStatsProvider } from "./context/DownloadStatsContext";
+import { AuthProvider } from "./context/AuthContext";
 import { pathToRoute, routeToPath, type AppRoute } from "./types/navigation";
 
 const seoByRoute: Record<
@@ -33,9 +34,9 @@ const seoByRoute: Record<
       "Download the official NOVA MUSIC APK for Android directly from GitHub Releases. View latest version details, SHA-256 checksum verification, and install steps.",
   },
   pro: {
-    title: "NOVA MUSIC PRO — Lifetime Audio Experience",
+    title: "NOVA MUSIC Studio PRO — PayPal Subscriptions",
     description:
-      "Explore NOVA MUSIC PRO features including premium dark themes, exclusive Liquid Glass effects, acoustic visualizer, and on-device listening insights.",
+      "Unlock NOVA MUSIC Studio PRO audio engineering: Reverb & Spatial Effects, Advanced Equalizer, Smart Crossfade, Smart Shuffle, Gapless Playback, and Smart Silence Skip.",
   },
   about: {
     title: "About NOVA MUSIC — Design & Developer Story",
@@ -107,26 +108,28 @@ export default function App() {
   };
 
   return (
-    <DownloadStatsProvider>
-      <div className="min-h-screen flex flex-col bg-[#050507] text-[#F4F6FB]">
-        <Navbar activeRoute={activeRoute} onNavigate={navigate} />
+    <AuthProvider>
+      <DownloadStatsProvider>
+        <div className="min-h-screen flex flex-col bg-[#050507] text-[#F4F6FB]">
+          <Navbar activeRoute={activeRoute} onNavigate={navigate} />
 
-        <div className="flex-1">
-          <AnimatePresence mode="wait">
-            <motion.main
-              key={activeRoute}
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
-              transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            >
-              {renderPage()}
-            </motion.main>
-          </AnimatePresence>
+          <div className="flex-1">
+            <AnimatePresence mode="wait">
+              <motion.main
+                key={activeRoute}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              >
+                {renderPage()}
+              </motion.main>
+            </AnimatePresence>
+          </div>
+
+          <Footer onNavigate={navigate} />
         </div>
-
-        <Footer onNavigate={navigate} />
-      </div>
-    </DownloadStatsProvider>
+      </DownloadStatsProvider>
+    </AuthProvider>
   );
 }

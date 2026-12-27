@@ -27,6 +27,7 @@ export interface BroadcastEnv {
   NOVA_BROADCAST_SESSION_SECRET?: string;
   NOVA_ANDROID_REG_KEY?: string;
   NOVA_BROADCAST_CLIENT_KEY?: string;
+  FIREBASE_SERVICE_ACCOUNT?: string;
   FIREBASE_SERVICE_ACCOUNT_JSON?: string;
   FIREBASE_PROJECT_ID?: string;
   FIREBASE_CLIENT_EMAIL?: string;
@@ -220,7 +221,160 @@ export async function ensureBroadcastSchema(db: D1DatabaseLike): Promise<void> {
     )
     .run();
 
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS broadcast_registration_stats (
+        id TEXT PRIMARY KEY,
+        requests_received INTEGER NOT NULL DEFAULT 0,
+        successful_registrations INTEGER NOT NULL DEFAULT 0,
+        failed_registrations INTEGER NOT NULL DEFAULT 0,
+        last_request_at TEXT,
+        last_success_at TEXT,
+        last_success_summary TEXT,
+        last_error_at TEXT,
+        last_error_status INTEGER,
+        last_error_message TEXT
+      )`
+    )
+    .run();
+
   initializedD1Instances.add(db);
+}
+
+export interface RegistrationDiagnosticRecord {
+  requestsReceived: number;
+  successfulRegistrations: number;
+  failedRegistrations: number;
+  lastRequestAt: string | null;
+  lastSuccessAt: string | null;
+  lastSuccessSummary: string | null;
+  lastErrorAt: string | null;
+  lastErrorStatus: number | null;
+  lastErrorMessage: string | null;
+}
+
+export async function recordRegistrationRequestReceived(
+  db: D1DatabaseLike | undefined,
+  nowIso: string
+): Promise<void> {
+  if (!db) return;
+  try {
+    await ensureBroadcastSchema(db);
+    await db
+      .prepare(
+        `INSERT INTO broadcast_registration_stats (id, requests_received, last_request_at)
+         VALUES ('global', 1, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           requests_received = broadcast_registration_stats.requests_received + 1,
+           last_request_at = excluded.last_request_at`
+      )
+      .bind(nowIso)
+      .run();
+  } catch (err) {
+    console.error("[nova-broadcast/diag] failed to record request counter:", err);
+  }
+}
+
+export async function recordRegistrationSuccessDiag(
+  db: D1DatabaseLike | undefined,
+  nowIso: string,
+  summary: string
+): Promise<void> {
+  if (!db) return;
+  try {
+    await ensureBroadcastSchema(db);
+    await db
+      .prepare(
+        `INSERT INTO broadcast_registration_stats (id, successful_registrations, last_success_at, last_success_summary)
+         VALUES ('global', 1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           successful_registrations = broadcast_registration_stats.successful_registrations + 1,
+           last_success_at = excluded.last_success_at,
+           last_success_summary = excluded.last_success_summary`
+      )
+      .bind(nowIso, summary.slice(0, 240))
+      .run();
+  } catch (err) {
+    console.error("[nova-broadcast/diag] failed to record success diagnostic:", err);
+  }
+}
+
+export async function recordRegistrationErrorDiag(
+  db: D1DatabaseLike | undefined,
+  nowIso: string,
+  statusCode: number,
+  message: string
+): Promise<void> {
+  if (!db) return;
+  try {
+    await ensureBroadcastSchema(db);
+    await db
+      .prepare(
+        `INSERT INTO broadcast_registration_stats (id, failed_registrations, last_error_at, last_error_status, last_error_message)
+         VALUES ('global', 1, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           failed_registrations = broadcast_registration_stats.failed_registrations + 1,
+           last_error_at = excluded.last_error_at,
+           last_error_status = excluded.last_error_status,
+           last_error_message = excluded.last_error_message`
+      )
+      .bind(nowIso, statusCode, message.slice(0, 240))
+      .run();
+  } catch (err) {
+    console.error("[nova-broadcast/diag] failed to record error diagnostic:", err);
+  }
+}
+
+export async function fetchRegistrationDiagnostics(
+  db: D1DatabaseLike
+): Promise<RegistrationDiagnosticRecord> {
+  try {
+    await ensureBroadcastSchema(db);
+    const row = await db
+      .prepare(
+        `SELECT requests_received, successful_registrations, failed_registrations,
+                last_request_at, last_success_at, last_success_summary,
+                last_error_at, last_error_status, last_error_message
+         FROM broadcast_registration_stats
+         WHERE id = 'global'
+         LIMIT 1`
+      )
+      .first<{
+        requests_received: number;
+        successful_registrations: number;
+        failed_registrations: number;
+        last_request_at: string | null;
+        last_success_at: string | null;
+        last_success_summary: string | null;
+        last_error_at: string | null;
+        last_error_status: number | null;
+        last_error_message: string | null;
+      }>();
+
+    return {
+      requestsReceived: row?.requests_received ?? 0,
+      successfulRegistrations: row?.successful_registrations ?? 0,
+      failedRegistrations: row?.failed_registrations ?? 0,
+      lastRequestAt: row?.last_request_at ?? null,
+      lastSuccessAt: row?.last_success_at ?? null,
+      lastSuccessSummary: row?.last_success_summary ?? null,
+      lastErrorAt: row?.last_error_at ?? null,
+      lastErrorStatus: row?.last_error_status ?? null,
+      lastErrorMessage: row?.last_error_message ?? null,
+    };
+  } catch {
+    return {
+      requestsReceived: 0,
+      successfulRegistrations: 0,
+      failedRegistrations: 0,
+      lastRequestAt: null,
+      lastSuccessAt: null,
+      lastSuccessSummary: null,
+      lastErrorAt: null,
+      lastErrorStatus: null,
+      lastErrorMessage: null,
+    };
+  }
 }
 
 export async function sha256Hex(input: string): Promise<string> {
@@ -568,7 +722,7 @@ export function getServerConfigStatus(
   if (!fcmResolution.configured) {
     missing.push(
       fcmResolution.error ||
-        "FIREBASE_SERVICE_ACCOUNT_JSON (preferred single secret)"
+        "FIREBASE_SERVICE_ACCOUNT or FIREBASE_SERVICE_ACCOUNT_JSON"
     );
   }
 

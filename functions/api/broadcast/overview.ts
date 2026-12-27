@@ -1,6 +1,7 @@
 import {
   checkServerConfigStatus,
   ensureBroadcastSchema,
+  fetchRegistrationDiagnostics,
   jsonResponse,
   maskFcmToken,
   verifySessionFromRequest,
@@ -46,6 +47,22 @@ export const onRequestGet = async ({
         totalDelivered: 0,
         totalFailed: 0,
         invalidTokensRemoved: 0,
+      },
+      diagnostics: {
+        tableName: "fcm_devices",
+        registerEndpoint: "/api/broadcast/devices/register",
+        totalRegisteredDevices: 0,
+        notificationEnabledDevices: 0,
+        disabledDevices: 0,
+        requestsReceived: 0,
+        successfulRegistrations: 0,
+        failedRegistrations: 0,
+        lastRequestAt: null,
+        lastSuccessfulRegistrationAt: null,
+        lastSuccessSummary: null,
+        lastRegistrationErrorAt: null,
+        lastRegistrationErrorStatus: null,
+        lastRegistrationError: null,
       },
       devices: [],
       history: [],
@@ -128,17 +145,38 @@ export const onRequestGet = async ({
     created_at: string;
   }>();
 
+  const regDiag = await fetchRegistrationDiagnostics(env.NOVA_DB);
+  const totalDevices = deviceStats?.totalDevices ?? 0;
+  const activeDevices = deviceStats?.activeDevices ?? 0;
+  const disabledDevices = deviceStats?.disabledDevices ?? 0;
+
   return jsonResponse({
     config,
     stats: {
-      totalDevices: deviceStats?.totalDevices ?? 0,
-      activeDevices: deviceStats?.activeDevices ?? 0,
-      disabledDevices: deviceStats?.disabledDevices ?? 0,
+      totalDevices,
+      activeDevices,
+      disabledDevices,
       adminTestDevices: deviceStats?.adminTestDevices ?? 0,
       totalBroadcasts: historyStats?.totalBroadcasts ?? 0,
       totalDelivered: historyStats?.totalDelivered ?? 0,
       totalFailed: historyStats?.totalFailed ?? 0,
       invalidTokensRemoved: historyStats?.invalidTokensRemoved ?? 0,
+    },
+    diagnostics: {
+      tableName: "fcm_devices",
+      registerEndpoint: "/api/broadcast/devices/register",
+      totalRegisteredDevices: totalDevices,
+      notificationEnabledDevices: activeDevices,
+      disabledDevices,
+      requestsReceived: regDiag.requestsReceived,
+      successfulRegistrations: regDiag.successfulRegistrations,
+      failedRegistrations: regDiag.failedRegistrations,
+      lastRequestAt: regDiag.lastRequestAt,
+      lastSuccessfulRegistrationAt: regDiag.lastSuccessAt,
+      lastSuccessSummary: regDiag.lastSuccessSummary,
+      lastRegistrationErrorAt: regDiag.lastErrorAt,
+      lastRegistrationErrorStatus: regDiag.lastErrorStatus,
+      lastRegistrationError: regDiag.lastErrorMessage,
     },
     devices: (recentDeviceRows.results ?? []).map((row) => ({
       maskedToken: maskFcmToken(row.token),

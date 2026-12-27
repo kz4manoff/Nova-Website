@@ -17,3 +17,24 @@ binding = "NOVA_DB"
 database_name = "nova-music-stats"
 database_id = "<YOUR_D1_DATABASE_ID>"
 migrations_dir = "migrations"
+
+# Required Cloudflare Pages Secrets (set in Dashboard -> Settings -> Variables and Secrets):
+#   FIREBASE_SERVICE_ACCOUNT        (or FIREBASE_SERVICE_ACCOUNT_JSON — FCM + Firestore REST server access)
+#   NOVA_BROADCAST_ADMIN_CODE       (existing — /nova-control login)
+#   NOVA_BROADCAST_SESSION_SECRET   (existing — /nova-control HMAC session cookie)
+#   PAYPAL_ENV                      ("sandbox" or "live")
+#   PAYPAL_CLIENT_ID                (PayPal REST App Client ID)
+#   PAYPAL_CLIENT_SECRET            (PayPal REST App Secret — secret!)
+#   PAYPAL_PLAN_MONTHLY_ID          ($5/month PayPal plan ID)
+#   PAYPAL_PLAN_YEARLY_ID           ($69/year PayPal plan ID)
+#   PAYPAL_WEBHOOK_ID               (PayPal webhook ID for signature verification)
+#   APP_ORIGIN                      ("https://nova-website-1tg.pages.dev")
+#
+# Public Vite build variables for Firebase Google Sign-In (existing project: nova-broadcast):
+#   VITE_FIREBASE_API_KEY
+#   VITE_FIREBASE_AUTH_DOMAIN
+#   VITE_FIREBASE_PROJECT_ID
+#   VITE_FIREBASE_STORAGE_BUCKET
+#   VITE_FIREBASE_MESSAGING_SENDER_ID
+#   VITE_FIREBASE_APP_ID
+

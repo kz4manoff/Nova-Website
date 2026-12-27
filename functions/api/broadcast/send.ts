@@ -117,7 +117,7 @@ export const onRequestPost = async ({
       {
         error:
           config.fcmError ??
-          "Firebase Service Account credentials are not configured on the server yet. Add FIREBASE_SERVICE_ACCOUNT_JSON in Cloudflare Pages Environment Variables.",
+          "Firebase Service Account credentials are not configured on the server yet. Add FIREBASE_SERVICE_ACCOUNT (or FIREBASE_SERVICE_ACCOUNT_JSON) in Cloudflare Pages Environment Variables.",
         config,
       },
       503

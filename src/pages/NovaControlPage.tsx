@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { officialLogoSrc } from "../config/siteConfig";
 import { NovaLogo } from "../components/NovaLogo";
+import { StudioProAdminPanel } from "../components/StudioProAdminPanel";
 import {
   authenticateBroadcastAdmin,
   fetchBroadcastOverview,
@@ -63,6 +64,9 @@ function formatDateTime(iso: string): string {
 
 export const NovaControlPage: React.FC = () => {
   const shouldReduceMotion = useReducedMotion();
+
+  // Active section tab ('broadcast' preserves 100% of existing Broadcast panel)
+  const [activeTab, setActiveTab] = useState<"broadcast" | "pro">("broadcast");
 
   // Session & Authentication state
   const [checkingSession, setCheckingSession] = useState(true);
@@ -558,7 +562,47 @@ export const NovaControlPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Server Readiness Banner */}
+      {/* Control Center Section Switcher */}
+      <div
+        role="tablist"
+        aria-label="NOVA STUDIO admin sections"
+        className="inline-flex items-center gap-1 p-1.5 rounded-2xl bg-white/[0.04] border border-white/[0.09]"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "broadcast"}
+          onClick={() => setActiveTab("broadcast")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+            activeTab === "broadcast"
+              ? "bg-white text-zinc-950"
+              : "text-zinc-300 hover:text-white"
+          }`}
+        >
+          <Bell className="w-3.5 h-3.5" />
+          <span>NOVA BROADCAST</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "pro"}
+          onClick={() => setActiveTab("pro")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+            activeTab === "pro"
+              ? "bg-[#e50914] text-white"
+              : "text-zinc-300 hover:text-white"
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Studio PRO Manager</span>
+        </button>
+      </div>
+
+      {activeTab === "pro" ? (
+        <StudioProAdminPanel />
+      ) : (
+        <>
+          {/* Server Readiness Banner */}
       {activeConfig && activeConfig.missing.length > 0 && (
         <div
           role={activeConfig.fcmError ? "alert" : "status"}
@@ -1223,6 +1267,104 @@ export const NovaControlPage: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* Admin-Only Registration Diagnostics */}
+      <section className="liquid-glass rounded-3xl p-6 sm:p-8 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl font-semibold text-white">
+              Admin Registration Diagnostics
+            </h2>
+            <p className="text-xs text-zinc-400">
+              Live server-side telemetry from Cloudflare D1 (<code className="font-mono text-zinc-300">{overview?.diagnostics?.tableName ?? "fcm_devices"}</code> ·{" "}
+              <code className="font-mono text-zinc-300">{overview?.diagnostics?.registerEndpoint ?? "/api/broadcast/devices/register"}</code>).
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-mono text-sky-300">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Admin Only</span>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-1">
+            <span className="text-zinc-400 block">Total registered devices</span>
+            <span className="font-mono text-2xl font-semibold text-white tabular-nums block">
+              {(overview?.diagnostics?.totalRegisteredDevices ?? stats?.totalDevices ?? 0).toLocaleString()}
+            </span>
+          </div>
+
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-1">
+            <span className="text-zinc-400 block">Notification-enabled devices</span>
+            <span className="font-mono text-2xl font-semibold text-emerald-300 tabular-nums block">
+              {(overview?.diagnostics?.notificationEnabledDevices ?? stats?.activeDevices ?? 0).toLocaleString()}
+            </span>
+          </div>
+
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-1">
+            <span className="text-zinc-400 block">Registration requests received</span>
+            <span className="font-mono text-2xl font-semibold text-sky-300 tabular-nums block">
+              {(overview?.diagnostics?.requestsReceived ?? 0).toLocaleString()}
+            </span>
+            {overview?.diagnostics?.lastRequestAt && (
+              <span className="text-[11px] font-mono text-zinc-500 block">
+                Last seen: {formatDateTime(overview.diagnostics.lastRequestAt)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-1.5">
+            <span className="text-zinc-400 font-medium block">
+              Last successful registration
+            </span>
+            {overview?.diagnostics?.lastSuccessfulRegistrationAt ? (
+              <>
+                <p className="font-mono text-emerald-300">
+                  {formatDateTime(overview.diagnostics.lastSuccessfulRegistrationAt)}
+                </p>
+                {overview.diagnostics.lastSuccessSummary && (
+                  <p className="font-mono text-[11px] text-zinc-300 break-all">
+                    {overview.diagnostics.lastSuccessSummary}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-zinc-500">
+                No successful device registration recorded yet.
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-1.5">
+            <span className="text-zinc-400 font-medium block">
+              Last registration error
+            </span>
+            {overview?.diagnostics?.lastRegistrationError ? (
+              <>
+                <p className="font-mono text-red-300">
+                  {overview.diagnostics.lastRegistrationErrorStatus
+                    ? `HTTP ${overview.diagnostics.lastRegistrationErrorStatus} · `
+                    : ""}
+                  {overview.diagnostics.lastRegistrationErrorAt
+                    ? formatDateTime(overview.diagnostics.lastRegistrationErrorAt)
+                    : ""}
+                </p>
+                <p className="font-mono text-[11px] text-red-200/90 break-all">
+                  {overview.diagnostics.lastRegistrationError}
+                </p>
+              </>
+            ) : (
+              <p className="text-zinc-500">
+                No registration errors recorded.
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+        </>
+      )}
     </div>
   );
 };

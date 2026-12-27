@@ -189,9 +189,14 @@ function validateServiceAccountFields(
 export function inspectFirebaseConfig(
   env: BroadcastEnv | undefined
 ): FirebaseConfigResolution {
-  const rawJson = resolveEnvVar(env, "FIREBASE_SERVICE_ACCOUNT_JSON");
+  const fromJsonVar = resolveEnvVar(env, "FIREBASE_SERVICE_ACCOUNT_JSON");
+  const fromShortVar = resolveEnvVar(env, "FIREBASE_SERVICE_ACCOUNT");
+  const rawJson = fromJsonVar || fromShortVar;
+  const activeSecretName = fromJsonVar
+    ? "FIREBASE_SERVICE_ACCOUNT_JSON"
+    : "FIREBASE_SERVICE_ACCOUNT";
 
-  // Preferred method: single Cloudflare Pages secret FIREBASE_SERVICE_ACCOUNT_JSON
+  // Preferred method: single Cloudflare Pages secret FIREBASE_SERVICE_ACCOUNT or FIREBASE_SERVICE_ACCOUNT_JSON
   if (rawJson) {
     let parsedUnknown: unknown;
     try {
@@ -201,8 +206,7 @@ export function inspectFirebaseConfig(
         configured: false,
         source: "firebase_service_account_json",
         credentials: null,
-        error:
-          "FIREBASE_SERVICE_ACCOUNT_JSON is not valid JSON. Paste the complete Firebase service account JSON file into Cloudflare Pages Secrets.",
+        error: `${activeSecretName} is not valid JSON. Paste the complete Firebase service account JSON file into Cloudflare Pages Secrets.`,
       };
     }
 
@@ -215,8 +219,7 @@ export function inspectFirebaseConfig(
         configured: false,
         source: "firebase_service_account_json",
         credentials: null,
-        error:
-          "FIREBASE_SERVICE_ACCOUNT_JSON must be a JSON object exported from Firebase Console -> Service accounts.",
+        error: `${activeSecretName} must be a JSON object exported from Firebase Console -> Service accounts.`,
       };
     }
 
@@ -230,8 +233,7 @@ export function inspectFirebaseConfig(
         configured: false,
         source: "firebase_service_account_json",
         credentials: null,
-        error:
-          'FIREBASE_SERVICE_ACCOUNT_JSON must have "type": "service_account".',
+        error: `${activeSecretName} must have "type": "service_account".`,
       };
     }
 
@@ -248,7 +250,7 @@ export function inspectFirebaseConfig(
             ? parsed.private_key
             : undefined,
       },
-      "FIREBASE_SERVICE_ACCOUNT_JSON"
+      activeSecretName
     );
 
     if (!check.valid) {
@@ -268,7 +270,7 @@ export function inspectFirebaseConfig(
     };
   }
 
-  // Optional 3-variable fallback when FIREBASE_SERVICE_ACCOUNT_JSON is not set
+  // Optional 3-variable fallback when neither single JSON secret is set
   const projectId = resolveEnvVar(env, "FIREBASE_PROJECT_ID");
   const clientEmail = resolveEnvVar(env, "FIREBASE_CLIENT_EMAIL");
   const privateKey = resolveEnvVar(env, "FIREBASE_PRIVATE_KEY");
@@ -279,7 +281,7 @@ export function inspectFirebaseConfig(
       source: "none",
       credentials: null,
       error:
-        "FIREBASE_SERVICE_ACCOUNT_JSON is not configured on the server. Add your Firebase service account JSON secret in Cloudflare Pages.",
+        "Neither FIREBASE_SERVICE_ACCOUNT nor FIREBASE_SERVICE_ACCOUNT_JSON is configured on the server. Add your Firebase service account JSON secret in Cloudflare Pages.",
     };
   }
 
