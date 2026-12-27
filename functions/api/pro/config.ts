@@ -5,7 +5,10 @@
 import { jsonResponse } from "../../../server/broadcast/cryptoAuth";
 import { resolveFirebaseProjectId } from "../../../server/firebase/authVerify";
 import { inspectPayPalConfig } from "../../../server/paypal/paypalClient";
-import type { ProEnv } from "../../../server/pro/env";
+import {
+  resolvePublicFirebaseWebConfig,
+  type ProEnv,
+} from "../../../server/pro/env";
 import { STUDIO_PRO_PLANS } from "../../../server/pro/membershipService";
 
 export const onRequestGet = async ({
@@ -15,8 +18,12 @@ export const onRequestGet = async ({
   env: ProEnv;
 }): Promise<Response> => {
   const pp = inspectPayPalConfig(env);
+  const projectId = resolveFirebaseProjectId(env) || "nova-broadcast";
+  const firebaseWeb = resolvePublicFirebaseWebConfig(env, projectId);
   return jsonResponse({
-    firebaseProjectId: resolveFirebaseProjectId(env) || "nova-broadcast",
+    firebaseProjectId: firebaseWeb.status.projectId,
+    firebaseWebConfig: firebaseWeb.config,
+    firebaseWebStatus: firebaseWeb.status,
     plans: Object.values(STUDIO_PRO_PLANS),
     paypal: {
       configured: pp.configured,
@@ -24,6 +31,8 @@ export const onRequestGet = async ({
       environment: pp.environment,
       monthlyPlanConfigured: pp.monthlyPlanConfigured,
       yearlyPlanConfigured: pp.yearlyPlanConfigured,
+      monthlyPlanFormatOk: pp.monthlyPlanFormatOk,
+      yearlyPlanFormatOk: pp.yearlyPlanFormatOk,
     },
   });
 };

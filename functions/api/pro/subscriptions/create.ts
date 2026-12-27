@@ -74,6 +74,7 @@ export const onRequestPost = async ({
 
     const created = await createPayPalSubscription(env, {
       planId,
+      planKey,
       firebaseUid: auth.user.uid,
       email: auth.user.email || undefined,
       returnUrl,

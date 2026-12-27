@@ -7,8 +7,10 @@ import React, {
 } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
 import {
+  applyRuntimeFirebaseWebConfig,
   getFirebaseAuthInstance,
-  isFirebaseWebConfigured,
+  getMissingFirebaseWebVars,
+  isFirebaseWebConfiguredNow,
   signInWithGooglePopup,
   signOutFirebase,
 } from "../lib/firebase";
@@ -25,6 +27,8 @@ interface AuthContextValue {
   user: User | null;
   loadingAuth: boolean;
   firebaseConfigured: boolean;
+  loadingFirebaseConfig: boolean;
+  firebaseMissingVars: string[];
   authError: string | null;
   membership: SubscriptionState | null;
   isPro: boolean;
@@ -70,8 +74,19 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const [firebaseConfigured, setFirebaseConfigured] = useState(() =>
+    isFirebaseWebConfiguredNow()
+  );
+  const [loadingFirebaseConfig, setLoadingFirebaseConfig] = useState(
+    () => !isFirebaseWebConfiguredNow()
+  );
+  const [firebaseMissingVars, setFirebaseMissingVars] = useState<string[]>(() =>
+    getMissingFirebaseWebVars()
+  );
   const [user, setUser] = useState<User | null>(null);
-  const [loadingAuth, setLoadingAuth] = useState(isFirebaseWebConfigured);
+  const [loadingAuth, setLoadingAuth] = useState(() =>
+    isFirebaseWebConfiguredNow()
+  );
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [membership, setMembership] = useState<SubscriptionState | null>(null);
@@ -85,7 +100,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     null
   );
 
-  // Load public non-secret plan catalog & PayPal readiness
+  // Load public non-secret plan catalog, PayPal readiness, and runtime Firebase Web config fallback
   useEffect(() => {
     let active = true;
     fetchProConfig()
@@ -93,9 +108,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         if (!active) return;
         if (cfg.plans?.length) setPlans(cfg.plans);
         setPaypalStatus(cfg.paypal);
+
+        if (!isFirebaseWebConfiguredNow() && cfg.firebaseWebConfig) {
+          const applied = applyRuntimeFirebaseWebConfig(cfg.firebaseWebConfig);
+          if (applied) {
+            setLoadingAuth(true);
+            setFirebaseConfigured(true);
+            setFirebaseMissingVars([]);
+            setLoadingFirebaseConfig(false);
+            return;
+          }
+        }
+
+        if (!isFirebaseWebConfiguredNow()) {
+          const serverMissing = cfg.firebaseWebStatus?.missing;
+          setFirebaseMissingVars(
+            serverMissing?.length ? serverMissing : getMissingFirebaseWebVars()
+          );
+        }
+        setLoadingFirebaseConfig(false);
       })
       .catch(() => {
-        // Keep safe defaults
+        if (!active) return;
+        setLoadingFirebaseConfig(false);
       });
     return () => {
       active = false;
@@ -134,6 +169,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   useEffect(() => {
+    if (!firebaseConfigured) {
+      setLoadingAuth(false);
+      return;
+    }
     const auth = getFirebaseAuthInstance();
     if (!auth) {
       setLoadingAuth(false);
@@ -145,7 +184,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       void refreshMembershipForUser(nextUser);
     });
     return () => unsub();
-  }, [refreshMembershipForUser]);
+  }, [firebaseConfigured, refreshMembershipForUser]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);
@@ -203,7 +242,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       value={{
         user,
         loadingAuth,
-        firebaseConfigured: isFirebaseWebConfigured,
+        firebaseConfigured,
+        loadingFirebaseConfig,
+        firebaseMissingVars,
         authError,
         membership,
         isPro,

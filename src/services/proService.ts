@@ -81,7 +81,27 @@ export interface MembershipResponse {
   paypal: PayPalPublicStatus;
 }
 
+export interface FirebasePublicWebConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+}
+
+export interface FirebasePublicWebStatus {
+  configured: boolean;
+  hasApiKey: boolean;
+  hasAppId: boolean;
+  missing: string[];
+  projectId: string;
+}
+
 export interface ProConfigResponse {
+  firebaseProjectId?: string;
+  firebaseWebConfig?: FirebasePublicWebConfig | null;
+  firebaseWebStatus?: FirebasePublicWebStatus;
   plans: StudioProPlan[];
   paypal: PayPalPublicStatus;
 }

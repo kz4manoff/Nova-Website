@@ -10,8 +10,15 @@ import type { BroadcastEnv } from "../broadcast/cryptoAuth";
 export interface ProEnv extends BroadcastEnv {
   // Optional Firestore database ID override (defaults to "(default)")
   FIRESTORE_DATABASE_ID?: string;
-  // Optional Firebase project ID fallback for ID token verification (normally parsed from FIREBASE_SERVICE_ACCOUNT_JSON)
+  // Optional public Firebase Web App config (NON-SECRET client identifiers)
+  // Allows Cloudflare Pages runtime bindings to initialize Google Sign-In even
+  // if VITE_* values were not injected into the static Vite build environment.
+  VITE_FIREBASE_API_KEY?: string;
+  VITE_FIREBASE_AUTH_DOMAIN?: string;
   VITE_FIREBASE_PROJECT_ID?: string;
+  VITE_FIREBASE_STORAGE_BUCKET?: string;
+  VITE_FIREBASE_MESSAGING_SENDER_ID?: string;
+  VITE_FIREBASE_APP_ID?: string;
   // PayPal Subscriptions REST API credentials (server-side ONLY)
   PAYPAL_ENV?: string; // "sandbox" | "live"
   PAYPAL_CLIENT_ID?: string;
@@ -25,6 +32,41 @@ export interface ProEnv extends BroadcastEnv {
   // Optional comma-separated list of Firebase UIDs allowed to invoke admin endpoints via Bearer token
   // in addition to the existing /nova-control HttpOnly HMAC session cookie.
   NOVA_ADMIN_UIDS?: string;
+}
+
+export interface PublicFirebaseWebConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+}
+
+export interface PublicFirebaseWebStatus {
+  configured: boolean;
+  hasApiKey: boolean;
+  hasAppId: boolean;
+  missing: string[];
+  projectId: string;
+}
+
+export function cleanPublicEnvValue(
+  value: string | undefined | null
+): string | null {
+  if (typeof value !== "string") return null;
+  let cleaned = value.trim();
+  if (
+    cleaned.length >= 2 &&
+    ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'")))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  if (!cleaned || cleaned.includes("REPLACE_WITH")) {
+    return null;
+  }
+  return cleaned;
 }
 
 export function resolveProEnvVar(
@@ -45,6 +87,56 @@ export function resolveProEnvVar(
   }
 
   return null;
+}
+
+export function resolvePublicFirebaseWebConfig(
+  env: ProEnv | undefined,
+  fallbackProjectId?: string | null
+): {
+  config: PublicFirebaseWebConfig | null;
+  status: PublicFirebaseWebStatus;
+} {
+  const apiKey = cleanPublicEnvValue(resolveProEnvVar(env, "VITE_FIREBASE_API_KEY"));
+  const appId = cleanPublicEnvValue(resolveProEnvVar(env, "VITE_FIREBASE_APP_ID"));
+  const projectId =
+    cleanPublicEnvValue(resolveProEnvVar(env, "VITE_FIREBASE_PROJECT_ID")) ||
+    cleanPublicEnvValue(fallbackProjectId) ||
+    "nova-broadcast";
+  const authDomain =
+    cleanPublicEnvValue(resolveProEnvVar(env, "VITE_FIREBASE_AUTH_DOMAIN")) ||
+    `${projectId}.firebaseapp.com`;
+  const storageBucket =
+    cleanPublicEnvValue(resolveProEnvVar(env, "VITE_FIREBASE_STORAGE_BUCKET")) ||
+    `${projectId}.firebasestorage.app`;
+  const messagingSenderId =
+    cleanPublicEnvValue(resolveProEnvVar(env, "VITE_FIREBASE_MESSAGING_SENDER_ID")) ||
+    "307641096386";
+
+  const missing: string[] = [];
+  if (!apiKey) missing.push("VITE_FIREBASE_API_KEY");
+  if (!appId) missing.push("VITE_FIREBASE_APP_ID");
+
+  const configured = Boolean(apiKey && appId);
+
+  return {
+    config: configured
+      ? {
+          apiKey: apiKey!,
+          authDomain,
+          projectId,
+          storageBucket,
+          messagingSenderId,
+          appId: appId!,
+        }
+      : null,
+    status: {
+      configured,
+      hasApiKey: Boolean(apiKey),
+      hasAppId: Boolean(appId),
+      missing,
+      projectId,
+    },
+  };
 }
 
 export function resolveAppOrigin(env: ProEnv | undefined, request: Request): string {

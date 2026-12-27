@@ -26,6 +26,7 @@ import { onRequestPost as paypalWebhookPost } from "./functions/api/paypal/webho
 import { onRequestGet as proAdminUsersGet } from "./functions/api/pro/admin/users.ts";
 import { onRequestGet as proAdminUserDetailGet } from "./functions/api/pro/admin/users/[uid].ts";
 import { onRequestPost as proAdminMembershipPost } from "./functions/api/pro/admin/membership.ts";
+import { onRequestGet as proAdminPayPalDiagGet } from "./functions/api/pro/admin/paypal-diagnostics.ts";
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
@@ -48,7 +49,12 @@ function buildServerEnv(): ProEnv {
     FIREBASE_CLIENT_EMAIL: process.env.FIREBASE_CLIENT_EMAIL,
     FIREBASE_PRIVATE_KEY: process.env.FIREBASE_PRIVATE_KEY,
     FIRESTORE_DATABASE_ID: process.env.FIRESTORE_DATABASE_ID,
+    VITE_FIREBASE_API_KEY: process.env.VITE_FIREBASE_API_KEY,
+    VITE_FIREBASE_AUTH_DOMAIN: process.env.VITE_FIREBASE_AUTH_DOMAIN,
     VITE_FIREBASE_PROJECT_ID: process.env.VITE_FIREBASE_PROJECT_ID,
+    VITE_FIREBASE_STORAGE_BUCKET: process.env.VITE_FIREBASE_STORAGE_BUCKET,
+    VITE_FIREBASE_MESSAGING_SENDER_ID: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    VITE_FIREBASE_APP_ID: process.env.VITE_FIREBASE_APP_ID,
     PAYPAL_ENV: process.env.PAYPAL_ENV,
     PAYPAL_CLIENT_ID: process.env.PAYPAL_CLIENT_ID,
     PAYPAL_CLIENT_SECRET: process.env.PAYPAL_CLIENT_SECRET,
@@ -155,6 +161,7 @@ async function startServer() {
   app.get("/api/pro/admin/users", adaptPagesFunction(proAdminUsersGet));
   app.get("/api/pro/admin/users/:uid", adaptPagesFunction(proAdminUserDetailGet));
   app.post("/api/pro/admin/membership", adaptPagesFunction(proAdminMembershipPost));
+  app.get("/api/pro/admin/paypal-diagnostics", adaptPagesFunction(proAdminPayPalDiagGet));
 
   // Persistent APK Download Counter API
   app.get("/api/downloads", adaptPagesFunction(downloadsGet));

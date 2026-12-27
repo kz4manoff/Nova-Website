@@ -233,6 +233,8 @@ export const ProPage: React.FC<ProPageProps> = ({ onNavigate }) => {
     user,
     loadingAuth,
     firebaseConfigured,
+    loadingFirebaseConfig,
+    firebaseMissingVars,
     authError,
     membership,
     isPro,
@@ -343,9 +345,15 @@ export const ProPage: React.FC<ProPageProps> = ({ onNavigate }) => {
 
     if (!user) {
       if (!firebaseConfigured) {
+        const missingLabel =
+          firebaseMissingVars.length > 0
+            ? firebaseMissingVars.join(" & ")
+            : "VITE_FIREBASE_API_KEY & VITE_FIREBASE_APP_ID";
         setFeedback({
           kind: "error",
-          text: "Google Sign-In is not configured on this deployment yet. Add VITE_FIREBASE_API_KEY and VITE_FIREBASE_APP_ID in Cloudflare Pages.",
+          text: loadingFirebaseConfig
+            ? "Checking Google Sign-In configuration..."
+            : `Google Sign-In is not configured on this deployment yet (missing ${missingLabel}).`,
         });
         return;
       }
@@ -565,11 +573,24 @@ export const ProPage: React.FC<ProPageProps> = ({ onNavigate }) => {
                   <span>Continue with Google</span>
                 </button>
 
-                {!firebaseConfigured && (
+                {!firebaseConfigured && loadingFirebaseConfig && (
+                  <p className="text-[11px] text-zinc-400 leading-relaxed">
+                    Checking Google Sign-In configuration...
+                  </p>
+                )}
+                {!firebaseConfigured && !loadingFirebaseConfig && (
                   <p className="text-[11px] text-amber-300 leading-relaxed">
                     Firebase Web config pending (
-                    <code className="font-mono">VITE_FIREBASE_API_KEY</code> &amp;{" "}
-                    <code className="font-mono">VITE_FIREBASE_APP_ID</code>).
+                    {(firebaseMissingVars.length > 0
+                      ? firebaseMissingVars
+                      : ["VITE_FIREBASE_API_KEY", "VITE_FIREBASE_APP_ID"]
+                    ).map((varName, idx, arr) => (
+                      <React.Fragment key={varName}>
+                        <code className="font-mono">{varName}</code>
+                        {idx < arr.length - 1 ? " & " : ""}
+                      </React.Fragment>
+                    ))}
+                    ).
                   </p>
                 )}
                 {authError && (

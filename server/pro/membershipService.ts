@@ -179,10 +179,13 @@ export function resolvePlanFromPayPalPlanId(
   planId: string | undefined
 ): StudioProPlanSpec | null {
   if (!planId) return null;
-  const monthlyId = resolveProEnvVar(env, "PAYPAL_PLAN_MONTHLY_ID");
-  const yearlyId = resolveProEnvVar(env, "PAYPAL_PLAN_YEARLY_ID");
-  if (monthlyId && planId === monthlyId) return STUDIO_PRO_PLANS.monthly;
-  if (yearlyId && planId === yearlyId) return STUDIO_PRO_PLANS.yearly;
+  const cleanedIncoming = planId.trim();
+  const cleanEnv = (v: string | null) =>
+    v ? v.trim().replace(/^["']|["']$/g, "").trim() : null;
+  const monthlyId = cleanEnv(resolveProEnvVar(env, "PAYPAL_PLAN_MONTHLY_ID"));
+  const yearlyId = cleanEnv(resolveProEnvVar(env, "PAYPAL_PLAN_YEARLY_ID"));
+  if (monthlyId && cleanedIncoming === monthlyId) return STUDIO_PRO_PLANS.monthly;
+  if (yearlyId && cleanedIncoming === yearlyId) return STUDIO_PRO_PLANS.yearly;
   return null;
 }
 
