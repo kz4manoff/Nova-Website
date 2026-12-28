@@ -39,7 +39,11 @@ export function applyPageSeo({
     "robots",
     noIndex ? "noindex, nofollow" : DEFAULT_ROBOTS_CONTENT
   );
+  setMeta('meta[name="application-name"]', "name", "application-name", siteConfig.brand.name);
+  setMeta('meta[name="author"]', "name", "author", siteConfig.brand.name);
   setMeta('meta[name="description"]', "name", "description", description);
+  setMeta('meta[property="og:type"]', "property", "og:type", "website");
+  setMeta('meta[property="og:site_name"]', "property", "og:site_name", siteConfig.brand.name);
   setMeta('meta[property="og:title"]', "property", "og:title", title);
   setMeta(
     'meta[property="og:description"]',
