@@ -122,21 +122,21 @@ export const siteConfig: SiteConfig = {
         title: "Now Playing",
         caption:
           "Immersive artwork backdrop with sample rate readout, lyrics shortcut, output switcher, and Liquid Glass playback controls.",
-        src: "/assets/aistudio/image_0a86aad6.png",
+        src: "/assets/aistudio/image_18f9a051.png",
       },
       {
         id: "listen-now",
         title: "Listen Now",
         caption:
           "Hi-Res Audio home screen with quick search, active track card, Featured Albums, Recently Played, and floating glass dock.",
-        src: "/assets/aistudio/image_342f776f.png",
+        src: "/assets/aistudio/image_79c6fc4d.png",
       },
       {
         id: "library",
         title: "Smart Library",
         caption:
           "Organize tracks across Songs, Albums, Artists, Folders, and Genres with instant Play and Shuffle controls.",
-        src: "/assets/aistudio/image_d7ba7179.png",
+        src: "/assets/aistudio/image_16203197.png",
       },
     ],
   },
