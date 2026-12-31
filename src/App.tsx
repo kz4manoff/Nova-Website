@@ -8,6 +8,7 @@ import { DownloadPage } from "./pages/DownloadPage";
 import { ProPage } from "./pages/ProPage";
 import { AboutPage } from "./pages/AboutPage";
 import { SupportPage } from "./pages/SupportPage";
+import { RegisterPage } from "./pages/RegisterPage";
 import { NovaControlPage } from "./pages/NovaControlPage";
 import { applyPageSeo } from "./utils/seo";
 import { DownloadStatsProvider } from "./context/DownloadStatsContext";
@@ -40,6 +41,11 @@ const seoByRoute: Record<
     title: "NOVA MUSIC Studio PRO — PayPal Subscriptions",
     description:
       "Unlock NOVA MUSIC Studio PRO audio engineering: Reverb & Spatial Effects, Advanced Equalizer, Smart Crossfade, Smart Shuffle, Gapless Playback, and Smart Silence Skip.",
+  },
+  register: {
+    title: "Join NOVA MUSIC — Create Your Account",
+    description:
+      "Accept your NOVA MUSIC invite and create your account with Google or email to sync your playlists, audio settings, and Studio PRO access.",
   },
   about: {
     title: "About NOVA MUSIC — Design & Developer Story",
@@ -101,6 +107,8 @@ export default function App() {
         return <DownloadPage onNavigate={navigate} />;
       case "pro":
         return <ProPage onNavigate={navigate} />;
+      case "register":
+        return <RegisterPage onNavigate={navigate} />;
       case "about":
         return <AboutPage onNavigate={navigate} />;
       case "support":

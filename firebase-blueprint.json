@@ -237,6 +237,81 @@
         "channel": { "type": "string", "enum": ["web", "android", "api"] }
       },
       "required": ["uid", "campaign", "durationDays", "claimedAtEpochMs", "expiresAtEpochMs"]
+    },
+    "ReferralCodeIndex": {
+      "title": "ReferralCodeIndex",
+      "description": "Server-only permanent mapping from unique referral code (NOVA-XXXXXXXX) to inviter Firebase UID.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 20 },
+        "ownerUid": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "createdAtEpochMs": { "type": "integer" }
+      },
+      "required": ["code", "ownerUid", "createdAtEpochMs"]
+    },
+    "ReferralLedger": {
+      "title": "ReferralLedger",
+      "description": "Server-only atomic attribution & reward ledger keyed strictly by inviteeUid to prevent duplicate rewards.",
+      "type": "object",
+      "properties": {
+        "inviteeUid": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "inviteeEmail": { "type": "string", "maxLength": 254 },
+        "inviteeDisplayName": { "type": "string", "maxLength": 120 },
+        "inviterUid": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "referralCode": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["rewarded", "ineligible_existing_account"] },
+        "rewardHours": { "type": "integer" },
+        "rewardGranted": { "type": "boolean" },
+        "inviterSubscriptionPreserved": { "type": "boolean" },
+        "pendingRewardCredit": { "type": "boolean" },
+        "rewardExpiresAtEpochMs": { "type": "integer" },
+        "accountCreatedAtEpochMs": { "type": "integer" },
+        "attributedAtEpochMs": { "type": "integer" },
+        "rewardedAtEpochMs": { "type": "integer" },
+        "channel": { "type": "string", "enum": ["web", "android", "api"] },
+        "provider": { "type": "string" }
+      },
+      "required": ["inviteeUid", "inviterUid", "referralCode", "status", "rewardHours", "rewardGranted", "attributedAtEpochMs"]
+    },
+    "UserReferral": {
+      "title": "UserReferral",
+      "description": "Server-authoritative user referral summary (permanent code, production invite link, stats, attribution). Owner read-only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "referralCode": { "type": "string", "maxLength": 20 },
+        "inviteLink": { "type": "string", "maxLength": 256 },
+        "referredByUid": { "type": "string" },
+        "referredByCode": { "type": "string" },
+        "attributedAtEpochMs": { "type": "integer" },
+        "totalReferrals": { "type": "integer" },
+        "totalRewardsGranted": { "type": "integer" },
+        "totalRewardHoursEarned": { "type": "integer" },
+        "bankedBonusHours": { "type": "integer" },
+        "lastRewardAtEpochMs": { "type": "integer" },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["uid", "referralCode", "inviteLink", "totalReferrals", "totalRewardsGranted", "totalRewardHoursEarned", "updatedAtEpochMs"]
+    },
+    "InviterReferralItem": {
+      "title": "InviterReferralItem",
+      "description": "Non-sensitive referral activity entry shown to the inviter (masked email only). Owner read-only; server write-only.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "inviteeUid": { "type": "string" },
+        "inviteeDisplayName": { "type": "string", "maxLength": 64 },
+        "inviteeEmailMasked": { "type": "string", "maxLength": 120 },
+        "referralCode": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["rewarded"] },
+        "rewardHours": { "type": "integer" },
+        "rewardGranted": { "type": "boolean" },
+        "pendingRewardCredit": { "type": "boolean" },
+        "attributedAtEpochMs": { "type": "integer" },
+        "rewardedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["id", "inviteeUid", "referralCode", "status", "rewardHours", "rewardGranted", "rewardedAtEpochMs"]
     }
   },
   "firestore": {
@@ -287,6 +362,22 @@
     "/trial_claims/{userId}": {
       "schema": { "$ref": "#/entities/TrialClaim" },
       "description": "Server-only one-time 7-day free trial claim ledger."
+    },
+    "/referral_codes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCodeIndex" },
+      "description": "Server-only unique referral code to inviter UID mapping."
+    },
+    "/referrals/{inviteeUid}": {
+      "schema": { "$ref": "#/entities/ReferralLedger" },
+      "description": "Server-only atomic referral attribution and reward ledger keyed by inviteeUid."
+    },
+    "/users/{userId}/private/referral": {
+      "schema": { "$ref": "#/entities/UserReferral" },
+      "description": "Private referral summary for the authenticated user (owner read-only; server write-only)."
+    },
+    "/users/{userId}/private/referrals/items/{inviteeUid}": {
+      "schema": { "$ref": "#/entities/InviterReferralItem" },
+      "description": "Masked referral activity history for the inviter (owner read-only; server write-only)."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminAllowlist" },

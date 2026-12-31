@@ -7,10 +7,15 @@
  */
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import {
+  createUserWithEmailAndPassword,
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
+  signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
+  updateProfile,
   type Auth,
 } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
@@ -169,7 +174,13 @@ export function getFirestoreInstance(): Firestore | null {
   return dbInstance;
 }
 
-export async function signInWithGooglePopup() {
+export function isLikelyInAppBrowser(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return /WhatsApp|FBAN|FBAV|Instagram|Line\/|Twitter|TikTok|Snapchat|wv\)/i.test(ua);
+}
+
+export async function signInWithGooglePopup(options?: { allowRedirectFallback?: boolean }) {
   const auth = getFirebaseAuthInstance();
   if (!auth) {
     const missing = getMissingFirebaseWebVars();
@@ -181,6 +192,7 @@ export async function signInWithGooglePopup() {
   }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
+
   try {
     return await signInWithPopup(auth, provider);
   } catch (err) {
@@ -188,6 +200,15 @@ export async function signInWithGooglePopup() {
       err && typeof err === "object" && "code" in err
         ? String((err as { code?: string }).code || "")
         : "";
+    if (
+      options?.allowRedirectFallback &&
+      (code === "auth/popup-blocked" ||
+        code === "auth/operation-not-supported-in-this-environment" ||
+        code === "auth/web-storage-unsupported")
+    ) {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
     if (code === "auth/unauthorized-domain") {
       throw new Error(
         "This domain is not authorized in Firebase Authentication. Add it under Firebase Console (nova-broadcast) → Authentication → Settings → Authorized domains."
@@ -197,6 +218,98 @@ export async function signInWithGooglePopup() {
       throw new Error(
         "Browser blocked the Google Sign-In popup. Allow popups for this site and try again."
       );
+    }
+    throw err;
+  }
+}
+
+export async function signInWithGoogleRedirectFlow() {
+  const auth = getFirebaseAuthInstance();
+  if (!auth) {
+    throw new Error("Google Sign-In is not configured yet.");
+  }
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  await signInWithRedirect(auth, provider);
+}
+
+export async function resolveGoogleRedirectResult() {
+  const auth = getFirebaseAuthInstance();
+  if (!auth) return null;
+  try {
+    return await getRedirectResult(auth);
+  } catch {
+    return null;
+  }
+}
+
+export async function registerWithEmailPassword(
+  email: string,
+  password: string,
+  displayName?: string
+) {
+  const auth = getFirebaseAuthInstance();
+  if (!auth) {
+    const missing = getMissingFirebaseWebVars();
+    throw new Error(
+      `Account registration is not configured yet (missing ${
+        missing.join(" & ") || "VITE_FIREBASE_API_KEY & VITE_FIREBASE_APP_ID"
+      }).`
+    );
+  }
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    const trimmedName = displayName?.trim();
+    if (trimmedName) {
+      await updateProfile(cred.user, { displayName: trimmedName.slice(0, 80) }).catch(
+        () => undefined
+      );
+    }
+    return cred;
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: string }).code || "")
+        : "";
+    if (code === "auth/email-already-in-use") {
+      throw new Error("An account with this email already exists. Try signing in instead.");
+    }
+    if (code === "auth/weak-password") {
+      throw new Error("Password must be at least 6 characters.");
+    }
+    if (code === "auth/invalid-email") {
+      throw new Error("Please enter a valid email address.");
+    }
+    if (code === "auth/operation-not-allowed") {
+      throw new Error(
+        "Email/password registration is not enabled in Firebase Console. Please use Google Sign-In."
+      );
+    }
+    throw err;
+  }
+}
+
+export async function signInWithEmailPassword(email: string, password: string) {
+  const auth = getFirebaseAuthInstance();
+  if (!auth) {
+    throw new Error("Sign-In is not configured yet.");
+  }
+  try {
+    return await signInWithEmailAndPassword(auth, email.trim(), password);
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: string }).code || "")
+        : "";
+    if (
+      code === "auth/invalid-credential" ||
+      code === "auth/wrong-password" ||
+      code === "auth/user-not-found"
+    ) {
+      throw new Error("Incorrect email or password.");
+    }
+    if (code === "auth/invalid-email") {
+      throw new Error("Please enter a valid email address.");
     }
     throw err;
   }

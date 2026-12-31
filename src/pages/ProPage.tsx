@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { ScrollReveal } from "../components/ScrollReveal";
 import { ChristmasPromoCard } from "../components/ChristmasPromoCard";
+import { ReferralDashboardCard } from "../components/ReferralDashboardCard";
 import { useAuth } from "../context/AuthContext";
 import { useSeasonalTheme } from "../context/SeasonalThemeContext";
 import {
@@ -674,6 +675,9 @@ export const ProPage: React.FC<ProPageProps> = ({ onNavigate }) => {
 
       {/* Christmas Special — 7 Days Free Studio PRO Promotion */}
       <ChristmasPromoCard variant="hero" />
+
+      {/* Live Invite & Earn Referral Dashboard (shown to signed-in users) */}
+      {user && <ReferralDashboardCard />}
 
       {/* Two PayPal Subscription Plans */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">

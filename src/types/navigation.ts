@@ -3,6 +3,7 @@ export type AppRoute =
   | "features"
   | "download"
   | "pro"
+  | "register"
   | "about"
   | "support"
   | "nova-control";
@@ -12,6 +13,7 @@ export const routeToPath: Record<AppRoute, string> = {
   features: "/features",
   download: "/download",
   pro: "/pro",
+  register: "/register",
   about: "/about",
   support: "/support",
   "nova-control": "/nova-control",
@@ -28,6 +30,8 @@ export function pathToRoute(pathname: string): AppRoute {
       return "download";
     case "/pro":
       return "pro";
+    case "/register":
+      return "register";
     case "/about":
       return "about";
     case "/support":

@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { onAuthStateChanged, type User } from "firebase/auth";
@@ -11,6 +12,9 @@ import {
   getFirebaseAuthInstance,
   getMissingFirebaseWebVars,
   isFirebaseWebConfiguredNow,
+  registerWithEmailPassword,
+  resolveGoogleRedirectResult,
+  signInWithEmailPassword,
   signInWithGooglePopup,
   signOutFirebase,
 } from "../lib/firebase";
@@ -22,6 +26,22 @@ import {
   type StudioProPlan,
   type SubscriptionState,
 } from "../services/proService";
+import {
+  attributeReferralCode,
+  ReferralApiError,
+  TERMINAL_ATTRIBUTION_ERROR_CODES,
+} from "../services/referralService";
+import {
+  captureReferralCodeFromUrl,
+  clearPendingReferralCode,
+  getPendingReferralCode,
+} from "../utils/referralStorage";
+
+export interface ReferralAttributionFeedback {
+  kind: "success" | "info" | "error";
+  code?: string;
+  text: string;
+}
 
 interface AuthContextValue {
   user: User | null;
@@ -37,7 +57,18 @@ interface AuthContextValue {
   membershipError: string | null;
   plans: StudioProPlan[];
   paypalStatus: PayPalPublicStatus | null;
-  signInWithGoogle: () => Promise<void>;
+  pendingReferralCode: string | null;
+  referralAttributionFeedback: ReferralAttributionFeedback | null;
+  attributingReferral: boolean;
+  clearReferralAttributionFeedback: () => void;
+  setPendingReferralCodeValue: (code: string | null) => void;
+  signInWithGoogle: (options?: { allowRedirectFallback?: boolean }) => Promise<void>;
+  registerWithEmail: (
+    email: string,
+    password: string,
+    displayName?: string
+  ) => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   getIdToken: (forceRefresh?: boolean) => Promise<string | null>;
   refreshMembership: () => Promise<void>;
@@ -99,6 +130,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [paypalStatus, setPaypalStatus] = useState<PayPalPublicStatus | null>(
     null
   );
+
+  const [pendingReferralCode, setPendingReferralCode] = useState<string | null>(
+    () => captureReferralCodeFromUrl() || getPendingReferralCode()
+  );
+  const [referralAttributionFeedback, setReferralAttributionFeedback] =
+    useState<ReferralAttributionFeedback | null>(null);
+  const [attributingReferral, setAttributingReferral] = useState(false);
+  const attributionInFlightRef = useRef<string | null>(null);
+
+  // Capture ?ref= even if URL changes early
+  useEffect(() => {
+    const captured = captureReferralCodeFromUrl();
+    if (captured) {
+      setPendingReferralCode(captured);
+    }
+  }, []);
 
   // Load public non-secret plan catalog, PayPal readiness, and runtime Firebase Web config fallback
   useEffect(() => {
@@ -168,6 +215,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
+  const attemptPendingReferralAttribution = useCallback(
+    async (targetUser: User, code: string) => {
+      const flightKey = `${targetUser.uid}:${code}`;
+      if (attributionInFlightRef.current === flightKey) return;
+      attributionInFlightRef.current = flightKey;
+      setAttributingReferral(true);
+
+      try {
+        const token = await targetUser.getIdToken();
+        const result = await attributeReferralCode(token, code, "web");
+        clearPendingReferralCode();
+        setPendingReferralCode(null);
+        setReferralAttributionFeedback({
+          kind: "success",
+          code: "ATTRIBUTED",
+          text: result.message,
+        });
+      } catch (err) {
+        if (err instanceof ReferralApiError) {
+          if (TERMINAL_ATTRIBUTION_ERROR_CODES.has(err.code)) {
+            clearPendingReferralCode();
+            setPendingReferralCode(null);
+            setReferralAttributionFeedback({
+              kind: err.code === "ALREADY_REFERRED" ? "info" : "error",
+              code: err.code,
+              text: err.message,
+            });
+          } else {
+            setReferralAttributionFeedback({
+              kind: "error",
+              code: err.code,
+              text: err.message,
+            });
+          }
+        } else {
+          setReferralAttributionFeedback({
+            kind: "error",
+            text:
+              err instanceof Error
+                ? err.message
+                : "Could not verify your referral code right now. We'll keep it saved to retry.",
+          });
+        }
+      } finally {
+        attributionInFlightRef.current = null;
+        setAttributingReferral(false);
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     if (!firebaseConfigured) {
       setLoadingAuth(false);
@@ -178,24 +276,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setLoadingAuth(false);
       return;
     }
+
+    // Complete pending redirect sign-in (mobile Chrome / WhatsApp in-app browsers)
+    void resolveGoogleRedirectResult();
+
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setLoadingAuth(false);
       void refreshMembershipForUser(nextUser);
+      if (nextUser) {
+        const pendingCode = getPendingReferralCode();
+        if (pendingCode) {
+          setPendingReferralCode(pendingCode);
+          void attemptPendingReferralAttribution(nextUser, pendingCode);
+        }
+      }
     });
     return () => unsub();
-  }, [firebaseConfigured, refreshMembershipForUser]);
+  }, [
+    firebaseConfigured,
+    refreshMembershipForUser,
+    attemptPendingReferralAttribution,
+  ]);
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(
+    async (options?: { allowRedirectFallback?: boolean }) => {
+      setAuthError(null);
+      try {
+        await signInWithGooglePopup(options);
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Google Sign-In failed.";
+        if (!msg.toLowerCase().includes("popup-closed-by-user")) {
+          setAuthError(msg);
+        }
+        throw err;
+      }
+    },
+    []
+  );
+
+  const registerWithEmail = useCallback(
+    async (email: string, password: string, displayName?: string) => {
+      setAuthError(null);
+      try {
+        await registerWithEmailPassword(email, password, displayName);
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Account registration failed.";
+        setAuthError(msg);
+        throw err;
+      }
+    },
+    []
+  );
+
+  const signInWithEmail = useCallback(async (email: string, password: string) => {
     setAuthError(null);
     try {
-      await signInWithGooglePopup();
+      await signInWithEmailPassword(email, password);
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Google Sign-In failed.";
-      if (!msg.toLowerCase().includes("popup-closed-by-user")) {
-        setAuthError(msg);
-      }
+      const msg = err instanceof Error ? err.message : "Sign-In failed.";
+      setAuthError(msg);
       throw err;
     }
   }, []);
@@ -206,6 +348,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setMembership(null);
     setIsPro(false);
     setPayments([]);
+    setReferralAttributionFeedback(null);
   }, []);
 
   const getIdToken = useCallback(
@@ -237,6 +380,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
+  const clearReferralAttributionFeedback = useCallback(() => {
+    setReferralAttributionFeedback(null);
+  }, []);
+
+  const setPendingReferralCodeValue = useCallback((code: string | null) => {
+    setPendingReferralCode(code);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -253,7 +404,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         membershipError,
         plans,
         paypalStatus,
+        pendingReferralCode,
+        referralAttributionFeedback,
+        attributingReferral,
+        clearReferralAttributionFeedback,
+        setPendingReferralCodeValue,
         signInWithGoogle,
+        registerWithEmail,
+        signInWithEmail,
         signOut,
         getIdToken,
         refreshMembership,

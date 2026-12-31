@@ -178,6 +178,19 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // ---- SERVER-AUTHORITATIVE REFERRAL & INVITE SUMMARY ----
+    match /users/{userId}/private/referral {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // ---- SERVER-AUTHORITATIVE INVITER REFERRAL HISTORY ----
+    match /users/{userId}/private/referrals/items/{inviteeUid} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(inviteeUid);
+      allow list: if isOwner(userId) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
     // ---- Existing Android Synced User Preferences (zero entitlement flags) ----
     match /users/{userId}/private/favorites {
       allow get: if isOwner(userId);
@@ -295,6 +308,16 @@ service cloud.firestore {
 
     // Server-only one-time 7-day free trial claim ledger (ZERO direct client access)
     match /trial_claims/{userId} {
+      allow read, write: if false;
+    }
+
+    // Server-only Referral Code -> Owner UID index (ZERO direct client access)
+    match /referral_codes/{code} {
+      allow read, write: if false;
+    }
+
+    // Server-only Referral Attribution & Reward ledger keyed by inviteeUid (ZERO direct client access)
+    match /referrals/{inviteeUid} {
       allow read, write: if false;
     }
 

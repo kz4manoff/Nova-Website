@@ -42,6 +42,18 @@ import {
   onRequestPost as proTrialPost,
 } from "./functions/api/pro/trial.ts";
 import { onRequestGet as themeCampaignGet } from "./functions/api/theme/campaign.ts";
+import {
+  onRequestGet as referralsMeGet,
+  onRequestOptions as referralsMeOptions,
+} from "./functions/api/referrals/me.ts";
+import {
+  onRequestGet as referralsValidateGet,
+  onRequestOptions as referralsValidateOptions,
+} from "./functions/api/referrals/validate.ts";
+import {
+  onRequestPost as referralsAttributePost,
+  onRequestOptions as referralsAttributeOptions,
+} from "./functions/api/referrals/attribute.ts";
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
@@ -194,6 +206,14 @@ async function startServer() {
 
   // Server-authoritative 7-day seasonal theme campaign status
   app.get("/api/theme/campaign", adaptPagesFunction(themeCampaignGet));
+
+  // NOVA MUSIC Invite & Referral System APIs
+  app.options("/api/referrals/me", adaptPagesFunction(referralsMeOptions));
+  app.get("/api/referrals/me", adaptPagesFunction(referralsMeGet));
+  app.options("/api/referrals/validate", adaptPagesFunction(referralsValidateOptions));
+  app.get("/api/referrals/validate", adaptPagesFunction(referralsValidateGet));
+  app.options("/api/referrals/attribute", adaptPagesFunction(referralsAttributeOptions));
+  app.post("/api/referrals/attribute", adaptPagesFunction(referralsAttributePost));
 
   // Persistent APK Download Counter API
   app.get("/api/downloads", adaptPagesFunction(downloadsGet));
