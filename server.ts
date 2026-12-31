@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express, { type Request as ExpressRequest, type Response as ExpressResponse } from "express";
+import http from "node:http";
 import path from "node:path";
 import { createServer as createViteServer } from "vite";
 import type { ProEnv } from "./server/pro/env.ts";
@@ -203,9 +204,61 @@ async function startServer() {
     res.status(404).json({ error: "API endpoint not found." });
   });
 
+  const httpServer = http.createServer(app);
+
   if (!isProduction) {
+    const disableHmr = process.env.DISABLE_HMR === "true";
+    const useSecureProxyWs =
+      process.env.VITE_HMR_PROTOCOL === "wss" || Boolean(process.env.K_SERVICE);
+
+    // Vite 8 still injects /@vite/client and unconditionally runs transport.connect()
+    // toward port 24678 even when server.hmr === false and server.ws === false.
+    // Only when DISABLE_HMR=true, short-circuit that client connection call while
+    // keeping style helpers, ErrorOverlay, and createHotContext exports intact.
+    const disableHmrClientConnectPlugin = {
+      name: "nova:disable-hmr-client-connect",
+      apply: "serve" as const,
+      enforce: "post" as const,
+      transform(code: string, id: string) {
+        const normalizedId = id.split("?")[0].replace(/\\/g, "/");
+        if (!normalizedId.endsWith("/vite/dist/client/client.mjs")) {
+          return null;
+        }
+        const connectCall = "transport.connect(createHMRHandler(handleMessage));";
+        if (!code.includes(connectCall)) {
+          return null;
+        }
+        return {
+          code: code.replace(
+            connectCall,
+            "/* HMR WebSocket disabled because DISABLE_HMR=true */"
+          ),
+          map: null,
+        };
+      },
+    };
+
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      plugins: disableHmr ? [disableHmrClientConnectPlugin] : [],
+      server: {
+        middlewareMode: true,
+        // Use Vite 8's server.ws.* API (server.hmr.* socket options are deprecated).
+        // Attach WebSocket upgrades directly to Express's httpServer so reverse proxies
+        // forwarding PORT handle ws/wss upgrades without targeting unexposed port 24678.
+        hmr: !disableHmr,
+        ws: disableHmr
+          ? false
+          : useSecureProxyWs
+          ? {
+              server: httpServer,
+              protocol: "wss",
+              clientPort: 443,
+            }
+          : {
+              server: httpServer,
+            },
+        watch: disableHmr ? null : {},
+      },
       appType: "spa",
     });
     app.use(vite.middlewares);
@@ -217,7 +270,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  httpServer.listen(PORT, "0.0.0.0", () => {
     console.log(`NOVA MUSIC server listening on http://0.0.0.0:${PORT}`);
   });
 }

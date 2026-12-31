@@ -4,6 +4,10 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const disableHmr = process.env.DISABLE_HMR === 'true';
+  const useSecureProxyWs =
+    process.env.VITE_HMR_PROTOCOL === 'wss' || Boolean(process.env.K_SERVICE);
+
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
@@ -12,11 +16,18 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Honor DISABLE_HMR=true (set by managed dev environments to prevent flickering).
+      // Use Vite 8's server.ws.* API instead of deprecated server.hmr.* socket fields.
+      hmr: !disableHmr,
+      ws: disableHmr
+        ? (false as const)
+        : useSecureProxyWs
+        ? {
+            protocol: 'wss',
+            clientPort: 443,
+          }
+        : {},
+      watch: disableHmr ? null : {},
     },
   };
 });
