@@ -271,10 +271,46 @@ function encodeDocPath(path: string): string {
     .join("/");
 }
 
+function splitPathSegments(path: string): string[] {
+  return path
+    .split("/")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Ensures a Firestore document path alternates collection/document segments
+ * (strictly even count >= 2) before issuing a REST request.
+ */
+export function assertValidDocumentPath(docPath: string): string[] {
+  const segments = splitPathSegments(docPath);
+  if (segments.length < 2 || segments.length % 2 !== 0) {
+    throw new Error(
+      `Invalid Firestore document path "${docPath}": expected an even number of alternating collection/document segments (got ${segments.length}).`
+    );
+  }
+  return segments;
+}
+
+/**
+ * Ensures a Firestore collection path alternates collection/document segments
+ * ending in a collection (strictly odd count >= 1).
+ */
+export function assertValidCollectionPath(collectionPath: string): string[] {
+  const segments = splitPathSegments(collectionPath);
+  if (segments.length < 1 || segments.length % 2 !== 1) {
+    throw new Error(
+      `Invalid Firestore collection path "${collectionPath}": expected an odd number of alternating collection/document segments (got ${segments.length}).`
+    );
+  }
+  return segments;
+}
+
 export async function firestoreGetDoc<T = Record<string, unknown>>(
   env: ProEnv | undefined,
   docPath: string
 ): Promise<(T & { _id: string }) | null> {
+  assertValidDocumentPath(docPath);
   const ctx = await getFirestoreContext(env);
   const res = await fetch(`${ctx.documentsRoot}/${encodeDocPath(docPath)}`, {
     method: "GET",
@@ -301,6 +337,7 @@ export async function firestoreSetDoc(
   docPath: string,
   data: Record<string, unknown>
 ): Promise<void> {
+  assertValidDocumentPath(docPath);
   const ctx = await getFirestoreContext(env);
   const res = await fetch(`${ctx.documentsRoot}/${encodeDocPath(docPath)}`, {
     method: "PATCH",
@@ -324,6 +361,7 @@ export async function firestorePatchDoc(
   docPath: string,
   data: Record<string, unknown>
 ): Promise<void> {
+  assertValidDocumentPath(docPath);
   const ctx = await getFirestoreContext(env);
   const keys = Object.keys(data).filter((k) => data[k] !== undefined);
   if (keys.length === 0) return;
@@ -363,6 +401,7 @@ export async function firestoreCreateIfAbsent(
   documentId: string,
   data: Record<string, unknown>
 ): Promise<boolean> {
+  assertValidCollectionPath(collectionPath);
   const ctx = await getFirestoreContext(env);
   const res = await fetch(
     `${ctx.documentsRoot}/${encodeDocPath(collectionPath)}?documentId=${encodeURIComponent(
@@ -393,6 +432,7 @@ export async function firestoreDeleteDoc(
   env: ProEnv | undefined,
   docPath: string
 ): Promise<void> {
+  assertValidDocumentPath(docPath);
   const ctx = await getFirestoreContext(env);
   const res = await fetch(`${ctx.documentsRoot}/${encodeDocPath(docPath)}`, {
     method: "DELETE",
@@ -411,6 +451,7 @@ export async function firestoreListCollection<T = Record<string, unknown>>(
   collectionPath: string,
   options?: { pageSize?: number; orderBy?: string }
 ): Promise<Array<T & { _id: string }>> {
+  assertValidCollectionPath(collectionPath);
   const ctx = await getFirestoreContext(env);
   const params = new URLSearchParams();
   params.set("pageSize", String(Math.min(Math.max(options?.pageSize ?? 50, 1), 200)));
@@ -521,9 +562,9 @@ function parseFirestoreGrpcStatus(errText: string): string | null {
 }
 
 function buildFullDocName(ctx: FirestoreContext, docPath: string): string {
+  const segments = assertValidDocumentPath(docPath);
   const prefix = `projects/${ctx.projectId}/databases/${ctx.databaseId}/documents`;
-  const cleaned = docPath.split("/").filter(Boolean).join("/");
-  return `${prefix}/${cleaned}`;
+  return `${prefix}/${segments.join("/")}`;
 }
 
 export async function firestoreBeginTransaction(
@@ -578,6 +619,7 @@ export async function firestoreGetDocInTx<T = Record<string, unknown>>(
   transaction: string,
   docPath: string
 ): Promise<{ data: T & { _id: string }; updateTime?: string } | null> {
+  assertValidDocumentPath(docPath);
   const url = `${ctx.documentsRoot}/${encodeDocPath(docPath)}?transaction=${encodeURIComponent(
     transaction
   )}`;

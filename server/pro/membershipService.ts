@@ -6,7 +6,7 @@
  *   - users/{uid}/private/profile
  *   - users/{uid}/private/entitlement  (server-write-only; read-only for owning user)
  *   - users/{uid}/private/subscription (rich billing metadata, PayPal IDs, history state)
- *   - users/{uid}/private/payments/{paymentId}
+ *   - users/{uid}/private/payments/items/{paymentId}
  *   - paypal_subscriptions/{subscriptionId} (server-only index -> Firebase UID)
  *   - paypal_webhook_events/{eventId} (server-only idempotency ledger)
  *   - nova_users/{uid} (server-only searchable directory for /nova-control admin)
@@ -205,6 +205,20 @@ function parseIsoEpochMs(iso: string | undefined | null): number | null {
 
 export function sanitizeId(input: string): string {
   return input.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
+}
+
+/**
+ * Canonical Firestore collection & document paths for payment/grant/trial history.
+ * Uses 6 alternating segments (users / {uid} / private / payments / items / {paymentId})
+ * matching the existing `users/{uid}/private/playlists/items/{playlistId}` architecture
+ * in firestore.rules.
+ */
+export function getUserPaymentsCollectionPath(uid: string): string {
+  return `users/${uid}/private/payments/items`;
+}
+
+export function getUserPaymentDocPath(uid: string, paymentId: string): string {
+  return `${getUserPaymentsCollectionPath(uid)}/${sanitizeId(paymentId)}`;
 }
 
 /**
@@ -430,10 +444,9 @@ export async function recordPaymentHistory(
   uid: string,
   record: PaymentHistoryRecord
 ): Promise<void> {
-  const docId = sanitizeId(record.id);
   await firestoreSetDoc(
     env,
-    `users/${uid}/private/payments/${docId}`,
+    getUserPaymentDocPath(uid, record.id),
     record as unknown as Record<string, unknown>
   );
 }
@@ -458,7 +471,7 @@ export async function getUserMembershipSnapshot(
     firestoreGetDoc<AndroidEntitlementDoc>(env, `users/${uid}/private/entitlement`),
     firestoreListCollection<PaymentHistoryRecord>(
       env,
-      `users/${uid}/private/payments`,
+      getUserPaymentsCollectionPath(uid),
       { pageSize: 25 }
     ).catch(() => []),
   ]);

@@ -26,6 +26,7 @@ import type { ProEnv } from "./env";
 import {
   buildEmptySubscription,
   evaluateEffectiveMembership,
+  getUserPaymentDocPath,
   sanitizeId,
   type AndroidEntitlementDoc,
   type SubscriptionRecordDoc,
@@ -302,11 +303,15 @@ export async function claimChristmasFreeTrialAtomic(
         provider: "manual",
         eventType: "CHRISTMAS_TRIAL_7D",
         paypalSubscriptionId: null,
-        transactionId: "CHRISTMAS-7D-FREE",
+        transactionId: `CHRISTMAS-7D-FREE-${now}`,
         amount: 0,
         currency: "USD",
         status: "claimed",
         paidAtEpochMs: now,
+        campaign: CHRISTMAS_TRIAL_CAMPAIGN,
+        durationDays: CHRISTMAS_TRIAL_DURATION_DAYS,
+        productId: CHRISTMAS_TRIAL_PRODUCT_ID,
+        expiresAtEpochMs,
         note: "Christmas Special — 7 Days Free Studio PRO (no payment required)",
       };
 
@@ -345,7 +350,7 @@ export async function claimChristmasFreeTrialAtomic(
         },
         {
           type: "update",
-          docPath: `users/${user.uid}/private/payments/${paymentId}`,
+          docPath: getUserPaymentDocPath(user.uid, paymentId),
           data: paymentDoc,
         },
         {

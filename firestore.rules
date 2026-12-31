@@ -171,8 +171,9 @@ service cloud.firestore {
     }
 
     // ---- SERVER-AUTHORITATIVE PAYMENT & GRANT HISTORY ----
-    match /users/{userId}/private/payments/{paymentId} {
-      allow get: if isOwner(userId) || isAdmin();
+    // Uses 6 alternating segments matching /users/{userId}/private/playlists/items/{playlistId}.
+    match /users/{userId}/private/payments/items/{paymentId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(paymentId);
       allow list: if (isOwner(userId) || isAdmin()) && resource.data.uid == userId;
       allow create, update, delete: if false;
     }

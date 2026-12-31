@@ -37,6 +37,7 @@ import { resolveProEnvVar, type ProEnv } from "./env";
 import {
   buildEmptySubscription,
   evaluateEffectiveMembership,
+  getUserPaymentDocPath,
   recordAdminAuditLog,
   sanitizeId,
   type AndroidEntitlementDoc,
@@ -1099,7 +1100,7 @@ export async function redeemGiftCodeAtomic(
         },
         {
           type: "update",
-          docPath: `users/${user.uid}/private/payments/${paymentId}`,
+          docPath: getUserPaymentDocPath(user.uid, paymentId),
           data: paymentDoc,
         },
         {

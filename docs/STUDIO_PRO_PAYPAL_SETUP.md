@@ -47,7 +47,7 @@ Collections used:
 - `users/{uid}/private/profile` — Google user profile (owner read/update non-privileged fields)
 - `users/{uid}/private/entitlement` — **Android-compatible authoritative entitlement** (owner read-only; server-write-only)
 - `users/{uid}/private/subscription` — Rich PayPal/manual billing record (owner read-only; server-write-only)
-- `users/{uid}/private/payments/{paymentId}` — Verified payment & grant history (owner read-only; server-write-only)
+- `users/{uid}/private/payments/items/{paymentId}` — Verified payment & grant history (owner read-only; server-write-only)
 - `paypal_subscriptions/{subscriptionId}` — Server-only index mapping PayPal ID → Firebase UID
 - `paypal_webhook_events/{eventId}` — Server-only atomic webhook idempotency ledger
 - `paypal_sales/{saleId}` — Server-only sale ID index for refund/reversal webhooks

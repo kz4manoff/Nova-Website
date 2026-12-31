@@ -252,7 +252,7 @@
       "schema": { "$ref": "#/entities/SubscriptionRecord" },
       "description": "Detailed PayPal or manual subscription state (owner read-only; server write-only)."
     },
-    "/users/{userId}/private/payments/{paymentId}": {
+    "/users/{userId}/private/payments/items/{paymentId}": {
       "schema": { "$ref": "#/entities/PaymentRecord" },
       "description": "Verified payment and grant history (owner read-only; server write-only)."
     },
