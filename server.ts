@@ -36,7 +36,28 @@ import {
   onRequestGet as proAdminGiftCodeDetailGet,
   onRequestPost as proAdminGiftCodeDetailPost,
 } from "./functions/api/pro/admin/gift-codes/[id].ts";
-import { onRequestPost as proGiftCodeRedeemPost } from "./functions/api/pro/gift-codes/redeem.ts";
+import {
+  onRequestPost as proGiftCodeRedeemPost,
+  onRequestOptions as proGiftCodeRedeemOptions,
+  onRequest as proGiftCodeRedeemFallback,
+} from "./functions/api/pro/gift-codes/redeem.ts";
+import {
+  onRequestPost as rewardsRedeemPost,
+  onRequestOptions as rewardsRedeemOptions,
+  onRequest as rewardsRedeemFallback,
+} from "./functions/api/rewards/redeem.ts";
+import {
+  onRequestGet as rewardsStatusGet,
+  onRequestOptions as rewardsStatusOptions,
+} from "./functions/api/rewards/status.ts";
+import {
+  onRequestPost as rewardsReferralPost,
+  onRequestOptions as rewardsReferralOptions,
+} from "./functions/api/rewards/referral.ts";
+import {
+  onRequestPost as rewardsWelcomePost,
+  onRequestOptions as rewardsWelcomeOptions,
+} from "./functions/api/rewards/welcome.ts";
 import {
   onRequestGet as proTrialGet,
   onRequestPost as proTrialPost,
@@ -198,7 +219,20 @@ async function startServer() {
   app.post("/api/pro/admin/gift-codes", adaptPagesFunction(proAdminGiftCodesPost));
   app.get("/api/pro/admin/gift-codes/:id", adaptPagesFunction(proAdminGiftCodeDetailGet));
   app.post("/api/pro/admin/gift-codes/:id", adaptPagesFunction(proAdminGiftCodeDetailPost));
+  app.options("/api/pro/gift-codes/redeem", adaptPagesFunction(proGiftCodeRedeemOptions));
   app.post("/api/pro/gift-codes/redeem", adaptPagesFunction(proGiftCodeRedeemPost));
+  app.all("/api/pro/gift-codes/redeem", adaptPagesFunction(proGiftCodeRedeemFallback));
+
+  // Android Rewards compatibility APIs (exact paths called by kz4manoff/Nova-Music RewardsRepository.kt)
+  app.options("/api/rewards/redeem", adaptPagesFunction(rewardsRedeemOptions));
+  app.post("/api/rewards/redeem", adaptPagesFunction(rewardsRedeemPost));
+  app.all("/api/rewards/redeem", adaptPagesFunction(rewardsRedeemFallback));
+  app.options("/api/rewards/status", adaptPagesFunction(rewardsStatusOptions));
+  app.get("/api/rewards/status", adaptPagesFunction(rewardsStatusGet));
+  app.options("/api/rewards/referral", adaptPagesFunction(rewardsReferralOptions));
+  app.post("/api/rewards/referral", adaptPagesFunction(rewardsReferralPost));
+  app.options("/api/rewards/welcome", adaptPagesFunction(rewardsWelcomeOptions));
+  app.post("/api/rewards/welcome", adaptPagesFunction(rewardsWelcomePost));
 
   // Studio PRO 7-Day Free Trial (Christmas Special Edition)
   app.get("/api/pro/trial", adaptPagesFunction(proTrialGet));

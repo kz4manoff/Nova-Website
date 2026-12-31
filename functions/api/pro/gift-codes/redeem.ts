@@ -16,6 +16,10 @@ import {
   GiftCodeError,
   redeemGiftCodeAtomic,
 } from "../../../../server/pro/giftCodeService";
+import {
+  buildReferralCorsHeaders,
+  handleReferralOptions,
+} from "../../../../server/referrals/cors";
 
 const NO_STORE_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
@@ -24,14 +28,43 @@ const NO_STORE_HEADERS = {
   Expires: "0",
 };
 
-function respondJson(payload: unknown, status = 200): Response {
+function logGiftRedeemDiag(entry: {
+  route: string;
+  method: string;
+  handlerReached: boolean;
+  status: number;
+  code: string;
+}) {
+  // Safe diagnostic log: NEVER logs tokens, credentials, UIDs, or plaintext gift codes
+  console.log("[pro/gift-codes/redeem]", JSON.stringify(entry));
+}
+
+function respondJson(
+  payload: unknown,
+  status = 200,
+  cors: Record<string, string> = {},
+  extraHeaders: Record<string, string> = {}
+): Response {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: NO_STORE_HEADERS,
+    headers: {
+      ...NO_STORE_HEADERS,
+      ...cors,
+      ...extraHeaders,
+    },
   });
 }
 
-function errorResponse(message: string, code: string, status: number): Response {
+function errorResponse(
+  route: string,
+  method: string,
+  message: string,
+  code: string,
+  status: number,
+  cors: Record<string, string>,
+  extraHeaders: Record<string, string> = {}
+): Response {
+  logGiftRedeemDiag({ route, method, handlerReached: true, status, code });
   return respondJson(
     {
       ok: false,
@@ -39,9 +72,21 @@ function errorResponse(message: string, code: string, status: number): Response 
       error: message,
       message,
     },
-    status
+    status,
+    cors,
+    extraHeaders
   );
 }
+
+export const onRequestOptions = async ({
+  request,
+}: {
+  request: Request;
+}): Promise<Response> => {
+  const route = new URL(request.url).pathname;
+  logGiftRedeemDiag({ route, method: "OPTIONS", handlerReached: true, status: 204, code: "CORS_PREFLIGHT" });
+  return handleReferralOptions(request);
+};
 
 export const onRequestPost = async ({
   request,
@@ -50,12 +95,18 @@ export const onRequestPost = async ({
   request: Request;
   env: ProEnv;
 }): Promise<Response> => {
+  const route = new URL(request.url).pathname;
+  const cors = buildReferralCorsHeaders(request);
+
   const bearer = extractBearerToken(request);
   if (!bearer) {
     return errorResponse(
+      route,
+      "POST",
       "Sign in with your NOVA account to redeem a gift code.",
       "AUTH_REQUIRED",
-      401
+      401,
+      cors
     );
   }
 
@@ -65,19 +116,33 @@ export const onRequestPost = async ({
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Invalid authentication token.";
-    return errorResponse(message, "INVALID_TOKEN", 401);
+    return errorResponse(route, "POST", message, "INVALID_TOKEN", 401, cors);
   }
 
   let body: { code?: unknown; channel?: unknown } = {};
   try {
     body = (await request.json()) as typeof body;
   } catch {
-    return errorResponse("Invalid JSON payload.", "INVALID_PAYLOAD", 400);
+    return errorResponse(
+      route,
+      "POST",
+      "Invalid JSON payload.",
+      "INVALID_PAYLOAD",
+      400,
+      cors
+    );
   }
 
   const rawCode = typeof body.code === "string" ? body.code : "";
   if (!rawCode.trim()) {
-    return errorResponse("Please enter a gift code.", "EMPTY_CODE", 400);
+    return errorResponse(
+      route,
+      "POST",
+      "Please enter a gift code.",
+      "EMPTY_CODE",
+      400,
+      cors
+    );
   }
 
   const channel: "web" | "android" | "api" =
@@ -89,19 +154,46 @@ export const onRequestPost = async ({
 
   try {
     const result = await redeemGiftCodeAtomic(env, user, rawCode, channel);
+    const durationMs = Math.max(1, Math.round((result.durationHours || 0) * 3_600_000));
+    logGiftRedeemDiag({ route, method: "POST", handlerReached: true, status: 200, code: "REDEEMED" });
     return respondJson(
       {
         ok: true,
         ...result,
+        label: result.durationLabel,
+        durationMs,
       },
-      200
+      200,
+      cors
     );
   } catch (err) {
     if (err instanceof GiftCodeError) {
-      return errorResponse(err.message, err.code, err.status);
+      return errorResponse(route, "POST", err.message, err.code, err.status, cors);
     }
     const message =
       err instanceof Error ? err.message : "Failed to redeem gift code.";
-    return errorResponse(message, "INTERNAL_ERROR", 500);
+    return errorResponse(route, "POST", message, "INTERNAL_ERROR", 500, cors);
   }
+};
+
+export const onRequest = async ({
+  request,
+}: {
+  request: Request;
+}): Promise<Response> => {
+  const route = new URL(request.url).pathname;
+  const cors = buildReferralCorsHeaders(request);
+  if (request.method === "OPTIONS") {
+    logGiftRedeemDiag({ route, method: "OPTIONS", handlerReached: true, status: 204, code: "CORS_PREFLIGHT" });
+    return handleReferralOptions(request);
+  }
+  return errorResponse(
+    route,
+    request.method,
+    "Method not allowed. Use POST.",
+    "METHOD_NOT_ALLOWED",
+    405,
+    cors,
+    { Allow: "POST, OPTIONS" }
+  );
 };

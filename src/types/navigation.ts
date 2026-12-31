@@ -31,6 +31,7 @@ export function pathToRoute(pathname: string): AppRoute {
     case "/pro":
       return "pro";
     case "/register":
+    case "/invite":
       return "register";
     case "/about":
       return "about";
