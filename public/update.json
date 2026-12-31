@@ -1,9 +1,9 @@
 {
-  "latestVersion": "1.5.4",
-  "versionCode": 54,
-  "apkUrl": "https://github.com/kz4manoff/Nova-Music/releases/download/v1.5.4/NOVA-MUSIC-v1.5.4.apk",
-  "sha256": "33d12cd0825c4e2834451896118f2a4f480ceb05bc83b0de62a4f16051634358",
-  "releaseNotes": "NOVA MUSIC v1.5.4 (Build 54) signed release.",
+  "latestVersion": "1.5.5",
+  "versionCode": 55,
+  "apkUrl": "https://github.com/kz4manoff/Nova-Music/releases/download/v1.5.5/NOVA-MUSIC-v1.5.5.apk",
+  "sha256": "26de2060d009514b20d7dfccabab4bbd1951d8cf120a9074032e324496c4466e",
+  "releaseNotes": "NOVA MUSIC v1.5.5 (Build 55) signed release.",
   "mandatoryUpdate": false,
   "minimumSupportedVersion": 1
 }
