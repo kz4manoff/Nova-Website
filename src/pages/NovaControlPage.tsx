@@ -23,6 +23,7 @@ import { officialLogoSrc } from "../config/siteConfig";
 import { NovaLogo } from "../components/NovaLogo";
 import { StudioProAdminPanel } from "../components/StudioProAdminPanel";
 import { GiftCodeAdminPanel } from "../components/GiftCodeAdminPanel";
+import { useSeasonalTheme } from "../context/SeasonalThemeContext";
 import {
   authenticateBroadcastAdmin,
   fetchBroadcastOverview,
@@ -66,6 +67,7 @@ function formatDateTime(iso: string): string {
 
 export const NovaControlPage: React.FC = () => {
   const shouldReduceMotion = useReducedMotion();
+  const { isChristmas } = useSeasonalTheme();
 
   // Active section tab ('broadcast' preserves 100% of existing Broadcast panel)
   const [activeTab, setActiveTab] = useState<"broadcast" | "pro" | "gift-codes">("broadcast");
@@ -517,7 +519,10 @@ export const NovaControlPage: React.FC = () => {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3 text-xs text-sky-300 font-medium">
             <Sparkles className="w-4 h-4 shrink-0" />
-            <span>NOVA STUDIO · Internal Control Center</span>
+            <span>
+              NOVA STUDIO · Internal Control Center
+              {isChristmas ? " · Christmas Edition" : ""}
+            </span>
             {sessionRemainingLabel && (
               <>
                 <span aria-hidden="true" className="text-zinc-600">
@@ -568,7 +573,9 @@ export const NovaControlPage: React.FC = () => {
       <div
         role="tablist"
         aria-label="NOVA STUDIO admin sections"
-        className="inline-flex items-center gap-1 p-1.5 rounded-2xl bg-white/[0.04] border border-white/[0.09]"
+        className={`inline-flex items-center gap-1 p-1.5 rounded-2xl bg-white/[0.04] border ${
+          isChristmas ? "border-[#d4af6a]/25" : "border-white/[0.09]"
+        }`}
       >
         <button
           type="button"
@@ -577,7 +584,9 @@ export const NovaControlPage: React.FC = () => {
           onClick={() => setActiveTab("broadcast")}
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
             activeTab === "broadcast"
-              ? "bg-white text-zinc-950"
+              ? isChristmas
+                ? "bg-[#f3d285] text-[#16090b]"
+                : "bg-white text-zinc-950"
               : "text-zinc-300 hover:text-white"
           }`}
         >

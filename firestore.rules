@@ -292,6 +292,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Server-only one-time 7-day free trial claim ledger (ZERO direct client access)
+    match /trial_claims/{userId} {
+      allow read, write: if false;
+    }
+
     match /admins/{userId} {
       allow get: if isOwner(userId);
       allow list, create, update, delete: if false;

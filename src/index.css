@@ -113,6 +113,265 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Christmas Special Edition subtle compositor-only animations */
+@keyframes nova-snow-fall {
+  0% {
+    transform: translate3d(0, -12px, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--flake-opacity, 0.55);
+  }
+  85% {
+    opacity: var(--flake-opacity, 0.45);
+  }
+  100% {
+    transform: translate3d(var(--flake-drift, 18px), var(--snow-distance, 420px), 0);
+    opacity: 0;
+  }
+}
+
+@keyframes nova-gold-twinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes nova-gift-glow {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+}
+
+.christmas-snow-flake {
+  animation: nova-snow-fall var(--flake-duration, 10s) linear var(--flake-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.christmas-light-bulb {
+  animation: nova-gold-twinkle var(--bulb-duration, 3.4s) ease-in-out var(--bulb-delay, 0s) infinite;
+  transform-origin: center;
+}
+
+.christmas-gift-aura {
+  animation: nova-gift-glow 4.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.christmas-glass-card {
+  background: linear-gradient(
+    145deg,
+    rgba(28, 9, 13, 0.88) 0%,
+    rgba(12, 6, 8, 0.92) 55%,
+    rgba(20, 8, 10, 0.9) 100%
+  );
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid rgba(212, 175, 106, 0.28);
+  box-shadow:
+    inset 0 1px 0 0 rgba(246, 224, 172, 0.24),
+    inset 0 -1px 0 0 rgba(229, 9, 20, 0.14),
+    0 28px 70px -22px rgba(0, 0, 0, 0.88),
+    0 0 80px -30px rgba(229, 9, 20, 0.35);
+}
+
+/* ==========================================================================
+   NOVA MUSIC — Limited 7-Day Christmas Edition (Reversible Theme Layer)
+   Scoped strictly to html[data-seasonal-theme="christmas"].
+   When the server-authoritative campaign expires, removing this attribute
+   restores the original NOVA MUSIC visual theme instantaneously.
+   ========================================================================== */
+@keyframes nova-global-snow-fall {
+  0% {
+    transform: translate3d(0, -16px, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--flake-opacity, 0.42);
+  }
+  90% {
+    opacity: var(--flake-opacity, 0.34);
+  }
+  100% {
+    transform: translate3d(var(--flake-drift, 32px), 106vh, 0);
+    opacity: 0;
+  }
+}
+
+.seasonal-global-flake {
+  animation: nova-global-snow-fall var(--flake-duration, 18s) linear var(--flake-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-global-flake,
+  .christmas-snow-flake,
+  .christmas-light-bulb,
+  .christmas-gift-aura {
+    animation: none !important;
+    opacity: 0.25 !important;
+  }
+}
+
+html[data-seasonal-theme="christmas"] {
+  background-color: #060705;
+  color: #f8f6f0;
+  --nova-xmas-black: #060705;
+  --nova-xmas-forest: #0d2b1f;
+  --nova-xmas-crimson: #b91c1c;
+  --nova-xmas-crimson-deep: #2a070d;
+  --nova-xmas-gold: #f3d285;
+  --nova-xmas-gold-dim: rgba(212, 175, 106, 0.26);
+}
+
+html[data-seasonal-theme="christmas"] body {
+  background-color: #060705;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(15, 56, 39, 0.38), transparent 62%),
+    radial-gradient(ellipse 75% 48% at 88% 4%, rgba(92, 13, 24, 0.36), transparent 60%),
+    radial-gradient(ellipse 70% 45% at 50% 100%, rgba(13, 43, 31, 0.28), transparent 65%);
+  background-attachment: fixed;
+  color: #f8f6f0;
+}
+
+html[data-seasonal-theme="christmas"] ::selection {
+  background-color: rgba(212, 175, 106, 0.32);
+  color: #fffdf7;
+}
+
+/* Override page wrapper flat dark background so ambient forest/crimson breathes through */
+html[data-seasonal-theme="christmas"] .nova-app-shell {
+  background-color: transparent;
+}
+
+/* Luxury Smoked Forest & Crimson Liquid Glass Surfaces */
+html[data-seasonal-theme="christmas"] .liquid-glass {
+  background: linear-gradient(
+    145deg,
+    rgba(24, 15, 14, 0.78) 0%,
+    rgba(9, 17, 13, 0.72) 52%,
+    rgba(26, 9, 13, 0.78) 100%
+  );
+  border-color: rgba(212, 175, 106, 0.22);
+  box-shadow:
+    inset 0 1px 0 0 rgba(246, 224, 172, 0.2),
+    inset 0 -1px 0 0 rgba(185, 28, 28, 0.14),
+    0 24px 54px -20px rgba(0, 0, 0, 0.82),
+    0 0 42px -28px rgba(212, 175, 106, 0.22);
+}
+
+html[data-seasonal-theme="christmas"] .liquid-glass-subtle {
+  background: linear-gradient(
+    160deg,
+    rgba(19, 26, 22, 0.68) 0%,
+    rgba(22, 10, 13, 0.62) 100%
+  );
+  border-color: rgba(212, 175, 106, 0.17);
+  box-shadow:
+    inset 0 1px 0 0 rgba(246, 224, 172, 0.12),
+    0 18px 36px -22px rgba(0, 0, 0, 0.75);
+}
+
+html[data-seasonal-theme="christmas"] .liquid-glass-nav {
+  background: linear-gradient(
+    180deg,
+    rgba(18, 13, 13, 0.84) 0%,
+    rgba(9, 18, 14, 0.8) 100%
+  );
+  border-color: rgba(212, 175, 106, 0.26);
+  box-shadow:
+    inset 0 1px 0 0 rgba(246, 224, 172, 0.22),
+    0 24px 50px -16px rgba(0, 0, 0, 0.88),
+    0 0 36px -20px rgba(185, 28, 28, 0.32);
+}
+
+/* Festive Primary CTA Button (Champagne Gold & Deep Obsidian Contrast) */
+html[data-seasonal-theme="christmas"] .liquid-button-primary {
+  background: linear-gradient(135deg, #f6e0a4 0%, #d4af6a 52%, #e9c97b 100%);
+  color: #16090b;
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 250, 232, 0.9),
+    0 14px 32px -10px rgba(212, 175, 106, 0.48);
+}
+
+html[data-seasonal-theme="christmas"] .liquid-button-primary:hover {
+  background: linear-gradient(135deg, #fff0c4 0%, #e0bc78 52%, #f4d892 100%);
+}
+
+/* Warm Champagne Gold Specular Sweep */
+html[data-seasonal-theme="christmas"] .glass-specular::before {
+  background: radial-gradient(
+    600px circle at var(--mouse-x, 50%) var(--mouse-y, 0%),
+    rgba(243, 210, 133, 0.11),
+    transparent 45%
+  );
+}
+
+/* Site-wide Accent Re-mapping (Sky Blue -> Champagne Gold) for Total Cohesion */
+html[data-seasonal-theme="christmas"] .text-sky-300,
+html[data-seasonal-theme="christmas"] .text-sky-400 {
+  color: #f3d285;
+}
+
+html[data-seasonal-theme="christmas"] .ring-sky-300,
+html[data-seasonal-theme="christmas"] .focus-visible\:ring-sky-400:focus-visible,
+html[data-seasonal-theme="christmas"] .focus-visible\:ring-sky-400\/70:focus-visible {
+  --tw-ring-color: rgba(243, 210, 133, 0.72);
+}
+
+/* Subtle festive scrollbar */
+html[data-seasonal-theme="christmas"] ::-webkit-scrollbar {
+  width: 9px;
+}
+
+html[data-seasonal-theme="christmas"] ::-webkit-scrollbar-track {
+  background: #060705;
+}
+
+html[data-seasonal-theme="christmas"] ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(212, 175, 106, 0.45), rgba(153, 27, 27, 0.45));
+  border-radius: 999px;
+}
+
+/* Seasonal footer polish */
+html[data-seasonal-theme="christmas"] footer {
+  background: linear-gradient(
+    180deg,
+    rgba(7, 15, 11, 0.94) 0%,
+    rgba(18, 6, 9, 0.96) 100%
+  );
+  border-top-color: rgba(212, 175, 106, 0.22);
+}
+
+/* Soft seasonal hero scrim tint on Homepage */
+html[data-seasonal-theme="christmas"] .nova-hero-scrim-v {
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 12, 9, 0.72) 0%,
+    rgba(14, 6, 8, 0.78) 55%,
+    rgba(6, 7, 5, 0.95) 100%
+  );
+}
+
+html[data-seasonal-theme="christmas"] .nova-hero-scrim-h {
+  background: linear-gradient(
+    to right,
+    rgba(12, 22, 17, 0.88) 0%,
+    rgba(22, 8, 12, 0.48) 52%,
+    rgba(28, 7, 11, 0.82) 100%
+  );
+}
+
 /* Respect accessibility reduced motion */
 @media (prefers-reduced-motion: reduce) {
   html {

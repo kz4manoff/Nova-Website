@@ -12,6 +12,9 @@ import { NovaControlPage } from "./pages/NovaControlPage";
 import { applyPageSeo } from "./utils/seo";
 import { DownloadStatsProvider } from "./context/DownloadStatsContext";
 import { AuthProvider } from "./context/AuthContext";
+import { SeasonalThemeProvider } from "./context/SeasonalThemeContext";
+import { SeasonalAtmosphere } from "./components/SeasonalAtmosphere";
+import { ChristmasPromoPopup } from "./components/ChristmasPromoPopup";
 import { pathToRoute, routeToPath, type AppRoute } from "./types/navigation";
 
 const seoByRoute: Record<
@@ -108,28 +111,34 @@ export default function App() {
   };
 
   return (
-    <AuthProvider>
-      <DownloadStatsProvider>
-        <div className="min-h-screen flex flex-col bg-[#050507] text-[#F4F6FB]">
-          <Navbar activeRoute={activeRoute} onNavigate={navigate} />
+    <SeasonalThemeProvider>
+      <AuthProvider>
+        <DownloadStatsProvider>
+          <div className="nova-app-shell relative min-h-screen flex flex-col bg-[#050507] text-[#F4F6FB]">
+            <SeasonalAtmosphere activeRoute={activeRoute} />
+            <Navbar activeRoute={activeRoute} onNavigate={navigate} />
 
-          <div className="flex-1">
-            <AnimatePresence mode="wait">
-              <motion.main
-                key={activeRoute}
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
-                transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-              >
-                {renderPage()}
-              </motion.main>
-            </AnimatePresence>
+            <div className="relative z-10 flex-1">
+              <AnimatePresence mode="wait">
+                <motion.main
+                  key={activeRoute}
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  {renderPage()}
+                </motion.main>
+              </AnimatePresence>
+            </div>
+
+            <div className="relative z-10">
+              <Footer onNavigate={navigate} />
+            </div>
+            <ChristmasPromoPopup activeRoute={activeRoute} onNavigate={navigate} />
           </div>
-
-          <Footer onNavigate={navigate} />
-        </div>
-      </DownloadStatsProvider>
-    </AuthProvider>
+        </DownloadStatsProvider>
+      </AuthProvider>
+    </SeasonalThemeProvider>
   );
 }

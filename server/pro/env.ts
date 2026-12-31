@@ -35,6 +35,9 @@ export interface ProEnv extends BroadcastEnv {
   // Optional server-only secret for AES-GCM encrypting stored gift code display copies
   // (falls back to NOVA_BROADCAST_SESSION_SECRET with domain separation if unset).
   GIFT_CODE_ENCRYPTION_KEY?: string;
+  // Optional ISO-8601 UTC override for the 7-day Christmas Edition website theme campaign.
+  CHRISTMAS_THEME_START_ISO?: string;
+  CHRISTMAS_THEME_END_ISO?: string;
 }
 
 export interface PublicFirebaseWebConfig {

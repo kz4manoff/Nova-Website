@@ -221,6 +221,22 @@
         "channel": { "type": "string", "enum": ["web", "android", "api"] }
       },
       "required": ["id", "codeHash", "uid", "durationHours", "rewardExpiresAtEpochMs", "redeemedAtEpochMs", "status"]
+    },
+    "TrialClaim": {
+      "title": "TrialClaim",
+      "description": "Server-only one-time 7-day free Studio PRO trial claim ledger keyed strictly by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 4, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "campaign": { "type": "string", "maxLength": 80 },
+        "durationDays": { "type": "integer" },
+        "productId": { "type": "string", "maxLength": 120 },
+        "claimedAtEpochMs": { "type": "integer" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "channel": { "type": "string", "enum": ["web", "android", "api"] }
+      },
+      "required": ["uid", "campaign", "durationDays", "claimedAtEpochMs", "expiresAtEpochMs"]
     }
   },
   "firestore": {
@@ -267,6 +283,10 @@
     "/gift_code_redemptions/{redemptionId}": {
       "schema": { "$ref": "#/entities/GiftCodeRedemption" },
       "description": "Server-only gift code redemption history keyed by {codeHash}__{uid}."
+    },
+    "/trial_claims/{userId}": {
+      "schema": { "$ref": "#/entities/TrialClaim" },
+      "description": "Server-only one-time 7-day free trial claim ledger."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminAllowlist" },

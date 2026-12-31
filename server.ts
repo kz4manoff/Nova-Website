@@ -36,6 +36,11 @@ import {
   onRequestPost as proAdminGiftCodeDetailPost,
 } from "./functions/api/pro/admin/gift-codes/[id].ts";
 import { onRequestPost as proGiftCodeRedeemPost } from "./functions/api/pro/gift-codes/redeem.ts";
+import {
+  onRequestGet as proTrialGet,
+  onRequestPost as proTrialPost,
+} from "./functions/api/pro/trial.ts";
+import { onRequestGet as themeCampaignGet } from "./functions/api/theme/campaign.ts";
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
@@ -74,6 +79,8 @@ function buildServerEnv(): ProEnv {
     APP_ORIGIN: process.env.APP_ORIGIN,
     NOVA_ADMIN_UIDS: process.env.NOVA_ADMIN_UIDS,
     GIFT_CODE_ENCRYPTION_KEY: process.env.GIFT_CODE_ENCRYPTION_KEY,
+    CHRISTMAS_THEME_START_ISO: process.env.CHRISTMAS_THEME_START_ISO,
+    CHRISTMAS_THEME_END_ISO: process.env.CHRISTMAS_THEME_END_ISO,
   };
 }
 
@@ -179,6 +186,13 @@ async function startServer() {
   app.get("/api/pro/admin/gift-codes/:id", adaptPagesFunction(proAdminGiftCodeDetailGet));
   app.post("/api/pro/admin/gift-codes/:id", adaptPagesFunction(proAdminGiftCodeDetailPost));
   app.post("/api/pro/gift-codes/redeem", adaptPagesFunction(proGiftCodeRedeemPost));
+
+  // Studio PRO 7-Day Free Trial (Christmas Special Edition)
+  app.get("/api/pro/trial", adaptPagesFunction(proTrialGet));
+  app.post("/api/pro/trial", adaptPagesFunction(proTrialPost));
+
+  // Server-authoritative 7-day seasonal theme campaign status
+  app.get("/api/theme/campaign", adaptPagesFunction(themeCampaignGet));
 
   // Persistent APK Download Counter API
   app.get("/api/downloads", adaptPagesFunction(downloadsGet));

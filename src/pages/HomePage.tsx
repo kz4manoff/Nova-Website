@@ -21,6 +21,9 @@ import { AndroidPlayerMockup } from "../components/AndroidPlayerMockup";
 import { NovaLogo } from "../components/NovaLogo";
 import { ScrollReveal } from "../components/ScrollReveal";
 import { ContactDeveloperSection } from "../components/ContactDeveloperSection";
+import { ChristmasPromoCard } from "../components/ChristmasPromoCard";
+import { ChristmasLightsGarland } from "../components/ChristmasDecorations";
+import { useSeasonalTheme } from "../context/SeasonalThemeContext";
 import type { AppRoute } from "../types/navigation";
 
 interface HomePageProps {
@@ -35,6 +38,7 @@ const themeSwatches = [
 
 export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const shouldReduceMotion = useReducedMotion();
+  const { isChristmas } = useSeasonalTheme();
   const { releaseInfo } = useLatestRelease();
   const { stats, isLoadingStats, trackDownloadStart } = useDownloadStats();
   const [selectedSurface, setSelectedSurface] = useState<"obsidian" | "midnight" | "frosted">("midnight");
@@ -55,8 +59,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover opacity-35 scale-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#050507]/70 via-[#050507]/75 to-[#050507]" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#050507]/90 via-[#050507]/50 to-[#050507]/85" />
+          <div className="nova-hero-scrim-v absolute inset-0 bg-gradient-to-b from-[#050507]/70 via-[#050507]/75 to-[#050507]" />
+          <div className="nova-hero-scrim-h absolute inset-0 bg-gradient-to-r from-[#050507]/90 via-[#050507]/50 to-[#050507]/85" />
+          {isChristmas && (
+            <ChristmasLightsGarland className="absolute inset-x-0 top-16 md:top-20 opacity-65" />
+          )}
         </div>
 
         <div className="relative z-10 max-w-6xl mx-auto px-6">
@@ -76,6 +83,16 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                   <span>Android Audio Player</span>
                   <span aria-hidden="true">·</span>
                   <span>Liquid Glass</span>
+                  {isChristmas && (
+                    <>
+                      <span aria-hidden="true" className="text-[#d4af6a]/60">
+                        ·
+                      </span>
+                      <span className="text-[#f3d285] font-medium">
+                        Christmas Edition
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -191,6 +208,13 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
           </div>
         </div>
       </section>
+
+      {/* Christmas Special Edition Promotion (auto-hidden when 7-day campaign expires) */}
+      {isChristmas && (
+        <section className="max-w-6xl mx-auto px-6 py-10 md:py-12">
+          <ChristmasPromoCard variant="featured" onNavigate={onNavigate} />
+        </section>
+      )}
 
       {/* Real App Interface Showcase */}
       <section className="max-w-6xl mx-auto px-6 py-16">

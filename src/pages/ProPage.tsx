@@ -21,7 +21,9 @@ import {
   Waves,
 } from "lucide-react";
 import { ScrollReveal } from "../components/ScrollReveal";
+import { ChristmasPromoCard } from "../components/ChristmasPromoCard";
 import { useAuth } from "../context/AuthContext";
+import { useSeasonalTheme } from "../context/SeasonalThemeContext";
 import {
   cancelMyPayPalSubscription,
   createPayPalSubscription,
@@ -229,6 +231,7 @@ function statusMeta(
 }
 
 export const ProPage: React.FC<ProPageProps> = ({ onNavigate }) => {
+  const { isChristmas } = useSeasonalTheme();
   const {
     user,
     loadingAuth,
@@ -460,18 +463,30 @@ export const ProPage: React.FC<ProPageProps> = ({ onNavigate }) => {
 
   return (
     <div className="relative pt-28 md:pt-36 pb-16 max-w-6xl mx-auto px-6">
-      {/* Subtle Studio Red Ambient Glow (obsidian + red accent) */}
+      {/* Subtle Studio Ambient Glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-[780px] h-[380px] bg-[#e50914]/[0.11] blur-[140px] rounded-full -z-10"
+        className={`pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-[780px] h-[380px] blur-[140px] rounded-full -z-10 ${
+          isChristmas
+            ? "bg-gradient-to-r from-[#0f3827]/35 via-[#b91c1c]/22 to-[#d4af6a]/20"
+            : "bg-[#e50914]/[0.11]"
+        }`}
       />
 
       {/* Top Hero + Account Identity Strip */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-14">
         <ScrollReveal className="space-y-5 max-w-2xl">
-          <div className="flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-[#ff3b47]">
+          <div
+            className={`flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em] ${
+              isChristmas ? "text-[#f3d285]" : "text-[#ff3b47]"
+            }`}
+          >
             <Sparkles className="w-4 h-4 shrink-0" />
-            <span>NOVA MUSIC Studio PRO</span>
+            <span>
+              {isChristmas
+                ? "NOVA MUSIC Studio PRO · Christmas Edition"
+                : "NOVA MUSIC Studio PRO"}
+            </span>
           </div>
 
           <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-white leading-[1.04]">
@@ -656,6 +671,9 @@ export const ProPage: React.FC<ProPageProps> = ({ onNavigate }) => {
           <p>{verifyingReturn ? "Verifying with PayPal..." : feedback?.text || membershipError}</p>
         </div>
       )}
+
+      {/* Christmas Special — 7 Days Free Studio PRO Promotion */}
+      <ChristmasPromoCard variant="hero" />
 
       {/* Two PayPal Subscription Plans */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-16">

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { NovaLogo } from "./NovaLogo";
+import { useSeasonalTheme } from "../context/SeasonalThemeContext";
 import type { AppRoute } from "../types/navigation";
 
 interface NavbarProps {
@@ -19,6 +20,7 @@ const navItems: { route: AppRoute; label: string }[] = [
 
 export const Navbar: React.FC<NavbarProps> = ({ activeRoute, onNavigate }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isChristmas } = useSeasonalTheme();
 
   const handleLinkClick = (route: AppRoute) => {
     setMobileMenuOpen(false);
@@ -28,7 +30,13 @@ export const Navbar: React.FC<NavbarProps> = ({ activeRoute, onNavigate }) => {
   return (
     <header className="fixed top-0 inset-x-0 z-50 px-4 pt-3 md:pt-5 pointer-events-none">
       <div className="max-w-5xl mx-auto pointer-events-auto">
-        <div className="liquid-glass-nav rounded-2xl px-4 md:px-6 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
+        <div className="relative overflow-hidden liquid-glass-nav rounded-2xl px-4 md:px-6 h-14 md:h-16 flex items-center justify-between gap-4 md:gap-8">
+          {isChristmas && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-6 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#f3d285]/70 to-transparent"
+            />
+          )}
           {/* Zone 1: Single-line Brand Wordmark */}
           <a
             href="/"
@@ -73,7 +81,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeRoute, onNavigate }) => {
                         stiffness: 420,
                         damping: 34,
                       }}
-                      className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-sky-300/60 via-white to-sky-300/60"
+                      className={`absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r ${
+                        isChristmas
+                          ? "from-[#d4af6a]/70 via-[#fae6b0] to-[#dc2626]/80"
+                          : "from-sky-300/60 via-white to-sky-300/60"
+                      }`}
                     />
                   )}
                 </a>
@@ -92,7 +104,11 @@ export const Navbar: React.FC<NavbarProps> = ({ activeRoute, onNavigate }) => {
               aria-current={activeRoute === "support" ? "page" : undefined}
               className={`hidden md:inline-flex items-center justify-center px-4 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70 ${
                 activeRoute === "support"
-                  ? "bg-white text-zinc-950"
+                  ? isChristmas
+                    ? "bg-[#f3d285] text-[#16090b]"
+                    : "bg-white text-zinc-950"
+                  : isChristmas
+                  ? "bg-[#d4af6a]/15 hover:bg-[#d4af6a]/25 text-[#fae7bc] border border-[#d4af6a]/35"
                   : "bg-white/10 hover:bg-white/15 text-white border border-white/15"
               }`}
             >

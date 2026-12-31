@@ -639,3 +639,88 @@ export async function adminRevokeGiftCode(
   return { ok: true, giftCode: data.giftCode };
 }
 
+// ---- 7-Day Free Studio PRO Trial (Christmas Special Edition) ----
+
+export interface TrialEligibility {
+  eligible: boolean;
+  alreadyClaimed: boolean;
+  reason:
+    | "ALREADY_CLAIMED"
+    | "ALREADY_PRO"
+    | "ALREADY_PERMANENT"
+    | "PAYPAL_SUBSCRIPTION_ACTIVE"
+    | null;
+  claimedAtEpochMs: number | null;
+  trialExpiresAtEpochMs: number | null;
+  durationDays: number;
+  campaign: string;
+}
+
+export async function fetchTrialEligibility(
+  idToken: string
+): Promise<TrialEligibility> {
+  const res = await fetch("/api/pro/trial", {
+    headers: { Authorization: `Bearer ${idToken}` },
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => null)) as
+    | (TrialEligibility & { error?: string })
+    | null;
+  if (!res.ok || !data) {
+    throw new Error(data?.error || "Unable to verify free trial eligibility.");
+  }
+  return data;
+}
+
+export async function claimChristmasTrial(idToken: string): Promise<{
+  ok: true;
+  claimed: true;
+  isPro: true;
+  durationDays: number;
+  claimedAtEpochMs: number;
+  expiresAtEpochMs: number;
+  subscription: SubscriptionState;
+  paymentsEntry: PaymentRecord;
+}> {
+  const res = await fetch("/api/pro/trial", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ channel: "web" }),
+  });
+  const data = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    claimed?: boolean;
+    isPro?: boolean;
+    durationDays?: number;
+    claimedAtEpochMs?: number;
+    expiresAtEpochMs?: number;
+    subscription?: SubscriptionState;
+    paymentsEntry?: PaymentRecord;
+    error?: string;
+    code?: string;
+  } | null;
+
+  if (!res.ok || !data?.ok || !data.subscription) {
+    const err = new Error(
+      data?.error || "Could not claim your 7-day Christmas gift."
+    ) as Error & { code?: string };
+    err.code = data?.code;
+    throw err;
+  }
+
+  return {
+    ok: true,
+    claimed: true,
+    isPro: true,
+    durationDays: data.durationDays ?? 7,
+    claimedAtEpochMs: data.claimedAtEpochMs ?? Date.now(),
+    expiresAtEpochMs: data.expiresAtEpochMs ?? Date.now() + 7 * 86_400_000,
+    subscription: data.subscription,
+    paymentsEntry: data.paymentsEntry as PaymentRecord,
+  };
+}
+
+
