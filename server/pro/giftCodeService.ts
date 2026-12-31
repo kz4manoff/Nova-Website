@@ -176,7 +176,12 @@ export function isValidCodeHash(id: string): boolean {
 }
 
 export function normalizeGiftCode(raw: string): string {
-  return raw.trim().toUpperCase().replace(/\s+/g, "");
+  return raw
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "");
 }
 
 export function validateCustomGiftCode(raw: string): {
@@ -861,9 +866,12 @@ export async function redeemGiftCodeAtomic(
   durationLabel: string;
   durationHours: number;
   rewardExpiresAtEpochMs: number;
+  expiresAtEpochMs: number;
   redeemedAtEpochMs: number;
+  message: string;
   subscription: SubscriptionRecordDoc;
   entitlement: AndroidEntitlementDoc;
+  paymentsEntry: Record<string, unknown>;
 }> {
   const normalized = normalizeGiftCode(rawCode);
   if (normalized.length < 6 || normalized.length > 32 || !/^[A-Z0-9-]+$/.test(normalized)) {
@@ -1037,7 +1045,9 @@ export async function redeemGiftCodeAtomic(
         channel,
       };
 
-      const paymentId = sanitizeId(`gift_${now}_${codeHash.slice(0, 10)}`);
+      const paymentId = sanitizeId(
+        `gift_${now}_${codeHash.slice(0, 10)}_${user.uid.slice(0, 8)}`
+      );
       const paymentDoc = {
         id: paymentId,
         uid: user.uid,
@@ -1049,6 +1059,11 @@ export async function redeemGiftCodeAtomic(
         currency: "USD",
         status: "redeemed",
         paidAtEpochMs: now,
+        codeMasked: codeDoc.codeMasked,
+        durationHours: codeDoc.durationHours,
+        durationLabel: codeDoc.durationLabel,
+        expiresAtEpochMs: rewardExpiresAtEpochMs,
+        channel,
         note: `Gift code (${codeDoc.durationLabel})`,
       };
 
@@ -1120,9 +1135,12 @@ export async function redeemGiftCodeAtomic(
         durationLabel: codeDoc.durationLabel,
         durationHours: codeDoc.durationHours,
         rewardExpiresAtEpochMs,
+        expiresAtEpochMs: rewardExpiresAtEpochMs,
         redeemedAtEpochMs: now,
+        message: `Gift code redeemed! Studio PRO (${codeDoc.durationLabel}) is now active on your account.`,
         subscription: updatedSub,
         entitlement: updatedEnt,
+        paymentsEntry: paymentDoc,
       };
     } catch (err) {
       if (!committed) {

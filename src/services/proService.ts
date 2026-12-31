@@ -639,6 +639,56 @@ export async function adminRevokeGiftCode(
   return { ok: true, giftCode: data.giftCode };
 }
 
+export interface RedeemGiftCodeResult {
+  ok: true;
+  redeemed: true;
+  isPro: true;
+  codeMasked: string;
+  durationLabel: string;
+  durationHours: number;
+  rewardExpiresAtEpochMs: number;
+  expiresAtEpochMs: number;
+  redeemedAtEpochMs: number;
+  message: string;
+  subscription: SubscriptionState;
+  paymentsEntry?: PaymentRecord;
+}
+
+export async function redeemGiftCode(
+  idToken: string,
+  code: string,
+  channel: "web" | "android" | "api" = "web"
+): Promise<RedeemGiftCodeResult> {
+  const res = await fetch("/api/pro/gift-codes/redeem", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ code, channel }),
+  });
+
+  const data = (await res.json().catch(() => null)) as
+    | (Partial<RedeemGiftCodeResult> & {
+        ok?: boolean;
+        error?: string;
+        message?: string;
+        code?: string;
+      })
+    | null;
+
+  if (!res.ok || !data?.ok || !data.subscription) {
+    const err = new Error(
+      data?.error || data?.message || "This gift code could not be redeemed."
+    ) as Error & { code?: string; status?: number };
+    err.code = data?.code;
+    err.status = res.status;
+    throw err;
+  }
+
+  return data as RedeemGiftCodeResult;
+}
+
 // ---- 7-Day Free Studio PRO Trial (Christmas Special Edition) ----
 
 export interface TrialEligibility {
