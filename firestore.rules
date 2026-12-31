@@ -283,6 +283,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Server-only Studio PRO Gift Codes (SHA-256 hash doc IDs; ZERO direct client access)
+    match /gift_codes/{codeHash} {
+      allow read, write: if false;
+    }
+
+    match /gift_code_redemptions/{redemptionId} {
+      allow read, write: if false;
+    }
+
     match /admins/{userId} {
       allow get: if isOwner(userId);
       allow list, create, update, delete: if false;

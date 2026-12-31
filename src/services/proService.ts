@@ -126,7 +126,13 @@ export interface AdminAuditLog {
   id: string;
   targetUid: string;
   targetEmail: string | null;
-  action: "grant_manual" | "grant_permanent" | "set_expiry" | "revoke";
+  action:
+    | "grant_manual"
+    | "grant_permanent"
+    | "set_expiry"
+    | "revoke"
+    | "gift_code_create"
+    | "gift_code_revoke";
   actor: string;
   actorUid?: string | null;
   previousStatus: string;
@@ -438,3 +444,198 @@ export async function adminRunPayPalDiagnostics(): Promise<PayPalDiagnosticsResp
   }
   return data;
 }
+
+// ---- Admin Gift Code Manager APIs (/nova-control; HttpOnly session cookie) ----
+
+export type GiftCodeDurationPreset =
+  | "24h"
+  | "3d"
+  | "7d"
+  | "14d"
+  | "30d"
+  | "90d"
+  | "180d"
+  | "365d"
+  | "custom";
+
+export type GiftCodeCustomUnit = "hours" | "days";
+export type GiftCodeUsageType = "single" | "multi";
+export type GiftCodeStatus = "active" | "expired" | "fully_redeemed" | "revoked";
+
+export interface GiftCodeRecord {
+  id: string;
+  codeMasked: string;
+  codeCopyable: string | null;
+  canCopy: boolean;
+  durationPreset: GiftCodeDurationPreset;
+  durationHours: number;
+  durationLabel: string;
+  usageType: GiftCodeUsageType;
+  maxRedemptions: number;
+  usedRedemptions: number;
+  assignedUid: string | null;
+  assignedEmail: string | null;
+  assignedDisplayName: string | null;
+  description: string | null;
+  status: GiftCodeStatus;
+  createdBy: string;
+  createdAtEpochMs: number;
+  updatedAtEpochMs: number;
+  expiresAtEpochMs: number | null;
+  lastRedeemedAtEpochMs: number | null;
+  revoked: boolean;
+  revokedAtEpochMs: number | null;
+  revokedBy: string | null;
+  revokeReason: string | null;
+}
+
+export interface GiftCodeRedemptionRecord {
+  id: string;
+  codeHash: string;
+  codeMasked: string;
+  uid: string;
+  email: string;
+  displayName: string;
+  durationHours: number;
+  durationLabel: string;
+  previousExpiresAtEpochMs: number | null;
+  rewardExpiresAtEpochMs: number;
+  redeemedAtEpochMs: number;
+  status: "redeemed";
+  channel: "web" | "android" | "api";
+}
+
+export interface GiftCodeStats {
+  total: number;
+  active: number;
+  expired: number;
+  fullyRedeemed: number;
+  revoked: number;
+  totalRedemptions: number;
+}
+
+export interface CreateGiftCodePayload {
+  mode: "random" | "custom";
+  customCode?: string;
+  durationPreset: GiftCodeDurationPreset;
+  customDurationValue?: number;
+  customDurationUnit?: GiftCodeCustomUnit;
+  usageType: GiftCodeUsageType;
+  maxRedemptions: number;
+  expiresAt?: string | null;
+  assignedUid?: string | null;
+  description?: string;
+}
+
+export async function adminListGiftCodes(options?: {
+  query?: string;
+  status?: GiftCodeStatus | "all";
+}): Promise<{
+  codes: GiftCodeRecord[];
+  stats: GiftCodeStats;
+  encryptionConfigured: boolean;
+}> {
+  const params = new URLSearchParams();
+  if (options?.query?.trim()) params.set("q", options.query.trim());
+  if (options?.status && options.status !== "all") params.set("status", options.status);
+  const qs = params.toString();
+  const res = await fetch(`/api/pro/admin/gift-codes${qs ? `?${qs}` : ""}`, {
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => null)) as {
+    codes?: GiftCodeRecord[];
+    stats?: GiftCodeStats;
+    encryptionConfigured?: boolean;
+    error?: string;
+  } | null;
+  if (!res.ok || !data) {
+    throw new Error(data?.error || "Unable to load gift codes.");
+  }
+  return {
+    codes: data.codes || [],
+    stats: data.stats || {
+      total: 0,
+      active: 0,
+      expired: 0,
+      fullyRedeemed: 0,
+      revoked: 0,
+      totalRedemptions: 0,
+    },
+    encryptionConfigured: Boolean(data.encryptionConfigured),
+  };
+}
+
+export async function adminCreateGiftCode(payload: CreateGiftCodePayload): Promise<{
+  ok: boolean;
+  giftCode: GiftCodeRecord;
+  plainCode: string;
+  encryptedCopyStored: boolean;
+}> {
+  const res = await fetch("/api/pro/admin/gift-codes", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    giftCode?: GiftCodeRecord;
+    plainCode?: string;
+    encryptedCopyStored?: boolean;
+    error?: string;
+  } | null;
+  if (!res.ok || !data?.ok || !data.giftCode || !data.plainCode) {
+    throw new Error(data?.error || "Failed to create gift code.");
+  }
+  return {
+    ok: true,
+    giftCode: data.giftCode,
+    plainCode: data.plainCode,
+    encryptedCopyStored: Boolean(data.encryptedCopyStored),
+  };
+}
+
+export async function adminGetGiftCodeDetail(id: string): Promise<{
+  giftCode: GiftCodeRecord;
+  redemptions: GiftCodeRedemptionRecord[];
+}> {
+  const res = await fetch(`/api/pro/admin/gift-codes/${encodeURIComponent(id)}`, {
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = (await res.json().catch(() => null)) as {
+    giftCode?: GiftCodeRecord;
+    redemptions?: GiftCodeRedemptionRecord[];
+    error?: string;
+  } | null;
+  if (!res.ok || !data?.giftCode) {
+    throw new Error(data?.error || "Unable to load gift code details.");
+  }
+  return {
+    giftCode: data.giftCode,
+    redemptions: data.redemptions || [],
+  };
+}
+
+export async function adminRevokeGiftCode(
+  id: string,
+  reason?: string
+): Promise<{ ok: boolean; giftCode: GiftCodeRecord }> {
+  const res = await fetch(`/api/pro/admin/gift-codes/${encodeURIComponent(id)}`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "revoke", reason: reason?.trim() || undefined }),
+  });
+  const data = (await res.json().catch(() => null)) as {
+    ok?: boolean;
+    giftCode?: GiftCodeRecord;
+    error?: string;
+  } | null;
+  if (!res.ok || !data?.ok || !data.giftCode) {
+    throw new Error(data?.error || "Failed to revoke gift code.");
+  }
+  return { ok: true, giftCode: data.giftCode };
+}
+

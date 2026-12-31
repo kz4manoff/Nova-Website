@@ -7,6 +7,7 @@ import {
   Clock,
   Eye,
   EyeOff,
+  Gift,
   Image as ImageIcon,
   Link2,
   Lock,
@@ -21,6 +22,7 @@ import {
 import { officialLogoSrc } from "../config/siteConfig";
 import { NovaLogo } from "../components/NovaLogo";
 import { StudioProAdminPanel } from "../components/StudioProAdminPanel";
+import { GiftCodeAdminPanel } from "../components/GiftCodeAdminPanel";
 import {
   authenticateBroadcastAdmin,
   fetchBroadcastOverview,
@@ -66,7 +68,7 @@ export const NovaControlPage: React.FC = () => {
   const shouldReduceMotion = useReducedMotion();
 
   // Active section tab ('broadcast' preserves 100% of existing Broadcast panel)
-  const [activeTab, setActiveTab] = useState<"broadcast" | "pro">("broadcast");
+  const [activeTab, setActiveTab] = useState<"broadcast" | "pro" | "gift-codes">("broadcast");
 
   // Session & Authentication state
   const [checkingSession, setCheckingSession] = useState(true);
@@ -596,10 +598,26 @@ export const NovaControlPage: React.FC = () => {
           <Sparkles className="w-3.5 h-3.5" />
           <span>Studio PRO Management</span>
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "gift-codes"}
+          onClick={() => setActiveTab("gift-codes")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+            activeTab === "gift-codes"
+              ? "bg-[#e50914] text-white"
+              : "text-zinc-300 hover:text-white"
+          }`}
+        >
+          <Gift className="w-3.5 h-3.5" />
+          <span>Gift Codes</span>
+        </button>
       </div>
 
       {activeTab === "pro" ? (
         <StudioProAdminPanel />
+      ) : activeTab === "gift-codes" ? (
+        <GiftCodeAdminPanel />
       ) : (
         <>
           {/* Server Readiness Banner */}

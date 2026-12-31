@@ -149,7 +149,7 @@
         "id": { "type": "string" },
         "targetUid": { "type": "string" },
         "targetEmail": { "type": "string" },
-        "action": { "type": "string", "enum": ["grant_manual", "grant_permanent", "set_expiry", "revoke"] },
+        "action": { "type": "string", "enum": ["grant_manual", "grant_permanent", "set_expiry", "revoke", "gift_code_create", "gift_code_revoke"] },
         "actor": { "type": "string" },
         "previousStatus": { "type": "string" },
         "newStatus": { "type": "string" },
@@ -167,6 +167,60 @@
         "active": { "type": "boolean" }
       },
       "required": ["active"]
+    },
+    "GiftCode": {
+      "title": "GiftCode",
+      "description": "Server-only hashed Studio PRO gift code record. Document ID is SHA-256 hex digest of normalized code. Plaintext is never stored.",
+      "type": "object",
+      "properties": {
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "codeMasked": { "type": "string", "maxLength": 64 },
+        "codeCiphertext": { "type": "string" },
+        "durationPreset": { "type": "string" },
+        "durationHours": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "durationLabel": { "type": "string", "maxLength": 64 },
+        "usageType": { "type": "string", "enum": ["single", "multi"] },
+        "maxRedemptions": { "type": "integer" },
+        "usedRedemptions": { "type": "integer" },
+        "assignedUid": { "type": "string", "maxLength": 128 },
+        "assignedEmail": { "type": "string", "maxLength": 254 },
+        "assignedDisplayName": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 240 },
+        "createdBy": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAtEpochMs": { "type": "integer" },
+        "updatedAtEpochMs": { "type": "integer" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "lastRedeemedAtEpochMs": { "type": "integer" },
+        "revoked": { "type": "boolean" },
+        "revokedAtEpochMs": { "type": "integer" },
+        "revokedBy": { "type": "string" },
+        "revokedByUid": { "type": "string" },
+        "revokeReason": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["codeHash", "codeMasked", "durationHours", "durationMs", "usageType", "maxRedemptions", "usedRedemptions", "revoked", "createdAtEpochMs"]
+    },
+    "GiftCodeRedemption": {
+      "title": "GiftCodeRedemption",
+      "description": "Server-only redemption ledger keyed by {codeHash}__{uid} to guarantee atomic single redemption per user per code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "codeMasked": { "type": "string" },
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "durationHours": { "type": "integer" },
+        "durationLabel": { "type": "string" },
+        "previousExpiresAtEpochMs": { "type": "integer" },
+        "rewardExpiresAtEpochMs": { "type": "integer" },
+        "redeemedAtEpochMs": { "type": "integer" },
+        "status": { "type": "string", "enum": ["redeemed"] },
+        "channel": { "type": "string", "enum": ["web", "android", "api"] }
+      },
+      "required": ["id", "codeHash", "uid", "durationHours", "rewardExpiresAtEpochMs", "redeemedAtEpochMs", "status"]
     }
   },
   "firestore": {
@@ -205,6 +259,14 @@
     "/admin_audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AdminAuditLog" },
       "description": "Server-only immutable audit log of admin membership changes."
+    },
+    "/gift_codes/{codeHash}": {
+      "schema": { "$ref": "#/entities/GiftCode" },
+      "description": "Server-only hashed Studio PRO gift codes."
+    },
+    "/gift_code_redemptions/{redemptionId}": {
+      "schema": { "$ref": "#/entities/GiftCodeRedemption" },
+      "description": "Server-only gift code redemption history keyed by {codeHash}__{uid}."
     },
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminAllowlist" },

@@ -32,6 +32,9 @@ export interface ProEnv extends BroadcastEnv {
   // Optional comma-separated list of Firebase UIDs allowed to invoke admin endpoints via Bearer token
   // in addition to the existing /nova-control HttpOnly HMAC session cookie.
   NOVA_ADMIN_UIDS?: string;
+  // Optional server-only secret for AES-GCM encrypting stored gift code display copies
+  // (falls back to NOVA_BROADCAST_SESSION_SECRET with domain separation if unset).
+  GIFT_CODE_ENCRYPTION_KEY?: string;
 }
 
 export interface PublicFirebaseWebConfig {

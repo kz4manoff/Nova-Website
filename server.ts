@@ -27,6 +27,15 @@ import { onRequestGet as proAdminUsersGet } from "./functions/api/pro/admin/user
 import { onRequestGet as proAdminUserDetailGet } from "./functions/api/pro/admin/users/[uid].ts";
 import { onRequestPost as proAdminMembershipPost } from "./functions/api/pro/admin/membership.ts";
 import { onRequestGet as proAdminPayPalDiagGet } from "./functions/api/pro/admin/paypal-diagnostics.ts";
+import {
+  onRequestGet as proAdminGiftCodesGet,
+  onRequestPost as proAdminGiftCodesPost,
+} from "./functions/api/pro/admin/gift-codes/index.ts";
+import {
+  onRequestGet as proAdminGiftCodeDetailGet,
+  onRequestPost as proAdminGiftCodeDetailPost,
+} from "./functions/api/pro/admin/gift-codes/[id].ts";
+import { onRequestPost as proGiftCodeRedeemPost } from "./functions/api/pro/gift-codes/redeem.ts";
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === "production";
@@ -64,6 +73,7 @@ function buildServerEnv(): ProEnv {
     APP_URL: process.env.APP_URL,
     APP_ORIGIN: process.env.APP_ORIGIN,
     NOVA_ADMIN_UIDS: process.env.NOVA_ADMIN_UIDS,
+    GIFT_CODE_ENCRYPTION_KEY: process.env.GIFT_CODE_ENCRYPTION_KEY,
   };
 }
 
@@ -162,6 +172,13 @@ async function startServer() {
   app.get("/api/pro/admin/users/:uid", adaptPagesFunction(proAdminUserDetailGet));
   app.post("/api/pro/admin/membership", adaptPagesFunction(proAdminMembershipPost));
   app.get("/api/pro/admin/paypal-diagnostics", adaptPagesFunction(proAdminPayPalDiagGet));
+
+  // Studio PRO Gift Code Manager & Shared Redemption APIs
+  app.get("/api/pro/admin/gift-codes", adaptPagesFunction(proAdminGiftCodesGet));
+  app.post("/api/pro/admin/gift-codes", adaptPagesFunction(proAdminGiftCodesPost));
+  app.get("/api/pro/admin/gift-codes/:id", adaptPagesFunction(proAdminGiftCodeDetailGet));
+  app.post("/api/pro/admin/gift-codes/:id", adaptPagesFunction(proAdminGiftCodeDetailPost));
+  app.post("/api/pro/gift-codes/redeem", adaptPagesFunction(proGiftCodeRedeemPost));
 
   // Persistent APK Download Counter API
   app.get("/api/downloads", adaptPagesFunction(downloadsGet));

@@ -126,7 +126,13 @@ export interface AdminAuditLogRecord {
   id: string;
   targetUid: string;
   targetEmail: string | null;
-  action: "grant_manual" | "grant_permanent" | "set_expiry" | "revoke";
+  action:
+    | "grant_manual"
+    | "grant_permanent"
+    | "set_expiry"
+    | "revoke"
+    | "gift_code_create"
+    | "gift_code_revoke";
   actor: string;
   actorUid?: string | null;
   previousStatus: string;

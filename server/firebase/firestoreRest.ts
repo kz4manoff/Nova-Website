@@ -479,3 +479,219 @@ export async function firestoreRunStructuredQuery<T = Record<string, unknown>>(
   }
   return results;
 }
+
+export class FirestoreHttpError extends Error {
+  readonly status: number;
+  readonly grpcStatus: string | null;
+
+  constructor(message: string, status: number, grpcStatus: string | null = null) {
+    super(message);
+    this.name = "FirestoreHttpError";
+    this.status = status;
+    this.grpcStatus = grpcStatus;
+  }
+}
+
+export interface FirestorePrecondition {
+  exists?: boolean;
+  updateTime?: string;
+}
+
+export type FirestoreCommitWrite =
+  | {
+      type: "update";
+      docPath: string;
+      data: Record<string, unknown>;
+      updateMask?: string[];
+      currentDocument?: FirestorePrecondition;
+    }
+  | {
+      type: "delete";
+      docPath: string;
+      currentDocument?: FirestorePrecondition;
+    };
+
+function parseFirestoreGrpcStatus(errText: string): string | null {
+  try {
+    const parsed = JSON.parse(errText) as { error?: { status?: string } };
+    return typeof parsed?.error?.status === "string" ? parsed.error.status : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildFullDocName(ctx: FirestoreContext, docPath: string): string {
+  const prefix = `projects/${ctx.projectId}/databases/${ctx.databaseId}/documents`;
+  const cleaned = docPath.split("/").filter(Boolean).join("/");
+  return `${prefix}/${cleaned}`;
+}
+
+export async function firestoreBeginTransaction(
+  env: ProEnv | undefined
+): Promise<{ ctx: FirestoreContext; transaction: string }> {
+  const ctx = await getFirestoreContext(env);
+  const res = await fetch(`${ctx.documentsRoot}:beginTransaction`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${ctx.accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      options: {
+        readWrite: {},
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new FirestoreHttpError(
+      `Firestore beginTransaction failed (HTTP ${res.status}): ${errText.slice(0, 200)}`,
+      res.status,
+      parseFirestoreGrpcStatus(errText)
+    );
+  }
+
+  const json = (await res.json()) as { transaction?: string };
+  if (!json.transaction) {
+    throw new Error("Firestore beginTransaction response missing transaction token.");
+  }
+  return { ctx, transaction: json.transaction };
+}
+
+export async function firestoreRollbackTransaction(
+  ctx: FirestoreContext,
+  transaction: string
+): Promise<void> {
+  await fetch(`${ctx.documentsRoot}:rollback`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${ctx.accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ transaction }),
+  }).catch(() => undefined);
+}
+
+export async function firestoreGetDocInTx<T = Record<string, unknown>>(
+  ctx: FirestoreContext,
+  transaction: string,
+  docPath: string
+): Promise<{ data: T & { _id: string }; updateTime?: string } | null> {
+  const url = `${ctx.documentsRoot}/${encodeDocPath(docPath)}?transaction=${encodeURIComponent(
+    transaction
+  )}`;
+  const res = await fetch(url, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${ctx.accessToken}` },
+  });
+
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new FirestoreHttpError(
+      `Firestore transactional GET failed for ${docPath} (HTTP ${res.status}): ${errText.slice(0, 200)}`,
+      res.status,
+      parseFirestoreGrpcStatus(errText)
+    );
+  }
+
+  const raw = (await res.json()) as FirestoreRawDoc;
+  return {
+    data: {
+      ...(decodeFirestoreFields(raw.fields) as T),
+      _id: extractDocId(raw.name),
+    },
+    updateTime: raw.updateTime,
+  };
+}
+
+export async function firestoreCommit(
+  ctx: FirestoreContext,
+  writes: FirestoreCommitWrite[],
+  transaction?: string
+): Promise<void> {
+  const formattedWrites = writes.map((w) => {
+    const name = buildFullDocName(ctx, w.docPath);
+    if (w.type === "delete") {
+      return {
+        delete: name,
+        ...(w.currentDocument ? { currentDocument: w.currentDocument } : {}),
+      };
+    }
+    return {
+      update: {
+        name,
+        fields: encodeFirestoreFields(w.data),
+      },
+      ...(w.updateMask && w.updateMask.length > 0
+        ? { updateMask: { fieldPaths: w.updateMask } }
+        : {}),
+      ...(w.currentDocument ? { currentDocument: w.currentDocument } : {}),
+    };
+  });
+
+  const body: Record<string, unknown> = { writes: formattedWrites };
+  if (transaction) {
+    body.transaction = transaction;
+  }
+
+  const res = await fetch(`${ctx.documentsRoot}:commit`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${ctx.accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new FirestoreHttpError(
+      `Firestore commit failed (HTTP ${res.status}): ${errText.slice(0, 240)}`,
+      res.status,
+      parseFirestoreGrpcStatus(errText)
+    );
+  }
+}
+
+export async function firestoreRunQueryWithContext<T = Record<string, unknown>>(
+  ctx: FirestoreContext,
+  structuredQuery: Record<string, unknown>,
+  parentDocPath?: string
+): Promise<Array<T & { _id: string }>> {
+  const baseUrl = parentDocPath
+    ? `${ctx.documentsRoot}/${encodeDocPath(parentDocPath)}:runQuery`
+    : `${ctx.documentsRoot}:runQuery`;
+
+  const res = await fetch(baseUrl, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${ctx.accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ structuredQuery }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new FirestoreHttpError(
+      `Firestore runQuery failed (HTTP ${res.status}): ${errText.slice(0, 200)}`,
+      res.status,
+      parseFirestoreGrpcStatus(errText)
+    );
+  }
+
+  const rows = (await res.json()) as Array<{ document?: FirestoreRawDoc }>;
+  const results: Array<T & { _id: string }> = [];
+  for (const row of rows) {
+    if (row.document) {
+      results.push({
+        ...(decodeFirestoreFields(row.document.fields) as T),
+        _id: extractDocId(row.document.name),
+      });
+    }
+  }
+  return results;
+}
+
